@@ -20,9 +20,15 @@ class MainActivity : ComponentActivity() {
             HushPathTheme {
                 var showCreateAccount by rememberSaveable { mutableStateOf(false) }
                 if (showCreateAccount) {
-                    CreateAccountScreen(onNavigateToLogin = { showCreateAccount = false })
+                    CreateAccountScreen(
+                        onNavigateToLogin = { showCreateAccount = false },
+                        onContinueAsGuest = {}
+                    )
                 } else {
-                    LoginScreen(onNavigateToCreateAccount = { showCreateAccount = true })
+                    LoginScreen(
+                        onNavigateToCreateAccount = { showCreateAccount = true },
+                        onContinueAsGuest = {}
+                    )
                 }
             }
         }

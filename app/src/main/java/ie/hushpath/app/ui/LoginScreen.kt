@@ -1,5 +1,6 @@
 package ie.hushpath.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,16 +11,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
-fun LoginScreen(onNavigateToCreateAccount: () -> Unit) {
+fun LoginScreen(
+    onNavigateToCreateAccount: () -> Unit,
+    onContinueAsGuest: () -> Unit
+) {
     // State variables for text fields (design only, no authentication functionality)
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -40,9 +46,9 @@ fun LoginScreen(onNavigateToCreateAccount: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF1565C0)
             )
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             // Subtitle based on project context (Quiet-route journey planner)
             Text(
                 text = "The quieter way to walk Dublin.",
@@ -76,7 +82,12 @@ fun LoginScreen(onNavigateToCreateAccount: () -> Unit) {
                 label = { Text("Password") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { showPassword = !showPassword }) {
+                        Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
+                    }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1565C0),
                     unfocusedBorderColor = Color.LightGray,
@@ -103,6 +114,23 @@ fun LoginScreen(onNavigateToCreateAccount: () -> Unit) {
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = onContinueAsGuest,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color(0xFF1565C0))
+            ) {
+                Text(
+                    text = "Continue as guest",
+                    fontSize = 16.sp,
+                    color = Color(0xFF1565C0)
                 )
             }
 
@@ -135,6 +163,6 @@ fun LoginScreen(onNavigateToCreateAccount: () -> Unit) {
 @Composable
 fun LoginScreenPreview() {
     HushPathTheme {
-        LoginScreen(onNavigateToCreateAccount = {})
+        LoginScreen(onNavigateToCreateAccount = {}, onContinueAsGuest = {})
     }
 }

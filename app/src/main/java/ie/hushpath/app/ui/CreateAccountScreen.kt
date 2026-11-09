@@ -1,5 +1,6 @@
 package ie.hushpath.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,19 +11,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
-fun CreateAccountScreen(onNavigateToLogin: () -> Unit) {
+fun CreateAccountScreen(
+    onNavigateToLogin: () -> Unit,
+    onContinueAsGuest: () -> Unit
+) {
     // State variables for text fields (design only, no authentication functionality)
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -111,7 +117,12 @@ fun CreateAccountScreen(onNavigateToLogin: () -> Unit) {
                 label = { Text("Password") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { showPassword = !showPassword }) {
+                        Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
+                    }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1565C0),
                     unfocusedBorderColor = Color.LightGray,
@@ -128,7 +139,12 @@ fun CreateAccountScreen(onNavigateToLogin: () -> Unit) {
                 label = { Text("Confirm Password") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { showPassword = !showPassword }) {
+                        Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
+                    }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1565C0),
                     unfocusedBorderColor = Color.LightGray,
@@ -179,6 +195,28 @@ fun CreateAccountScreen(onNavigateToLogin: () -> Unit) {
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Guest prompt (same layout as the login prompt above)
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Just want to look around? ",
+                    color = Color.Gray,
+                    fontSize = 14.sp
+                )
+                TextButton(onClick = onContinueAsGuest) {
+                    Text(
+                        text = "Continue as guest",
+                        color = Color(0xFF1565C0),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
         }
     }
 }
@@ -187,6 +225,6 @@ fun CreateAccountScreen(onNavigateToLogin: () -> Unit) {
 @Composable
 fun CreateAccountScreenPreview() {
     HushPathTheme {
-        CreateAccountScreen(onNavigateToLogin = {})
+        CreateAccountScreen(onNavigateToLogin = {}, onContinueAsGuest = {})
     }
 }
