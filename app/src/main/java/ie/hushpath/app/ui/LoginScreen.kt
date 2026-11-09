@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.sp
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
-fun LoginScreen() {
+fun LoginScreen(onNavigateToCreateAccount: () -> Unit) {
     // State variables for text fields (design only, no authentication functionality)
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -45,7 +45,7 @@ fun LoginScreen() {
             
             // Subtitle based on project context (Quiet-route journey planner)
             Text(
-                text = "Quiet-route journey planner",
+                text = "The quieter way to walk Dublin.",
                 fontSize = 14.sp,
                 color = Color.Gray
             )
@@ -108,7 +108,7 @@ fun LoginScreen() {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Sign Up prompt (Handled on separate page)
+            // Create account prompt (handled on separate page)
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
@@ -118,9 +118,9 @@ fun LoginScreen() {
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
-                TextButton(onClick = { /* Separate page for sign up */ }) {
+                TextButton(onClick = onNavigateToCreateAccount) {
                     Text(
-                        text = "Sign Up",
+                        text = "Create Account",
                         color = Color(0xFF1565C0),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
@@ -135,6 +135,6 @@ fun LoginScreen() {
 @Composable
 fun LoginScreenPreview() {
     HushPathTheme {
-        LoginScreen()
+        LoginScreen(onNavigateToCreateAccount = {})
     }
 }
