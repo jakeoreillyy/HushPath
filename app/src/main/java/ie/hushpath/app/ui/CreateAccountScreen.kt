@@ -1,6 +1,5 @@
 package ie.hushpath.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +29,12 @@ fun CreateAccountScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
+    val textFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Color(0xFF1565C0),
+        unfocusedBorderColor = Color.LightGray,
+        focusedLabelColor = Color(0xFF1565C0)
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -52,7 +57,7 @@ fun CreateAccountScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Subtitle based on project context (Quiet-route journey planner)
+            // Subtitle (Quiet-route journey planner)
             Text(
                 text = "The quieter way to walk Dublin.",
                 fontSize = 14.sp,
@@ -67,11 +72,7 @@ fun CreateAccountScreen(
                 label = { Text("First Name") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF1565C0),
-                    unfocusedBorderColor = Color.LightGray,
-                    focusedLabelColor = Color(0xFF1565C0)
-                ),
+                colors = textFieldColors,
                 singleLine = true
             )
 
@@ -83,11 +84,7 @@ fun CreateAccountScreen(
                 label = { Text("Last Name") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF1565C0),
-                    unfocusedBorderColor = Color.LightGray,
-                    focusedLabelColor = Color(0xFF1565C0)
-                ),
+                colors = textFieldColors,
                 singleLine = true
             )
 
@@ -100,34 +97,28 @@ fun CreateAccountScreen(
                 label = { Text("Email") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF1565C0),
-                    unfocusedBorderColor = Color.LightGray,
-                    focusedLabelColor = Color(0xFF1565C0)
-                ),
+                colors = textFieldColors,
                 singleLine = true
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Password Input Field (Design Only)
+            val passwordTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation()
+            val passwordToggleIcon: @Composable () -> Unit = {
+                TextButton(onClick = { showPassword = !showPassword }) {
+                    Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
+                }
+            }
+
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
                 label = { Text("Password") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    TextButton(onClick = { showPassword = !showPassword }) {
-                        Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
-                    }
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF1565C0),
-                    unfocusedBorderColor = Color.LightGray,
-                    focusedLabelColor = Color(0xFF1565C0)
-                ),
+                visualTransformation = passwordTransformation,
+                trailingIcon = passwordToggleIcon,
+                colors = textFieldColors,
                 singleLine = true
             )
 
@@ -139,32 +130,22 @@ fun CreateAccountScreen(
                 label = { Text("Confirm Password") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    TextButton(onClick = { showPassword = !showPassword }) {
-                        Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
-                    }
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF1565C0),
-                    unfocusedBorderColor = Color.LightGray,
-                    focusedLabelColor = Color(0xFF1565C0)
-                ),
+                visualTransformation = passwordTransformation,
+                trailingIcon = passwordToggleIcon,
+                colors = textFieldColors,
                 singleLine = true
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Login Button (Zero Functionality / Design Only)
+            // Login Button (Zero Functionality)
             Button(
-                onClick = { /* No functionality as requested */ },
+                onClick = { },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1565C0)
-                )
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0))
             ) {
                 Text(
                     text = "Create account",
@@ -181,40 +162,22 @@ fun CreateAccountScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Already have an account? ",
-                    color = Color.Gray,
-                    fontSize = 14.sp
-                )
+                Text(text = "Already have an account? ", color = Color.Gray, fontSize = 14.sp)
                 TextButton(onClick = onNavigateToLogin) {
-                    Text(
-                        text = "Login",
-                        color = Color(0xFF1565C0),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
+                    Text(text = "Login", color = Color(0xFF1565C0), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Guest prompt (same layout as the login prompt above)
+            // Guest prompt
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Just want to look around? ",
-                    color = Color.Gray,
-                    fontSize = 14.sp
-                )
+                Text(text = "Just want to look around? ", color = Color.Gray, fontSize = 14.sp)
                 TextButton(onClick = onContinueAsGuest) {
-                    Text(
-                        text = "Continue as guest",
-                        color = Color(0xFF1565C0),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
+                    Text(text = "Continue as guest", color = Color(0xFF1565C0), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
