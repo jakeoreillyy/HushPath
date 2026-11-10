@@ -19,7 +19,8 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 @Composable
 fun CreateAccountScreen(
     onNavigateToLogin: () -> Unit,
-    onContinueAsGuest: () -> Unit
+    onContinueAsGuest: () -> Unit,
+    onCreateAccount: () -> Unit
 ) {
     // State variables for text fields (design only, no authentication functionality)
     var firstName by remember { mutableStateOf("") }
@@ -138,9 +139,8 @@ fun CreateAccountScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Login Button (Zero Functionality)
             Button(
-                onClick = { },
+                onClick = onCreateAccount,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -188,6 +188,6 @@ fun CreateAccountScreen(
 @Composable
 fun CreateAccountScreenPreview() {
     HushPathTheme {
-        CreateAccountScreen(onNavigateToLogin = {}, onContinueAsGuest = {})
+        CreateAccountScreen(onNavigateToLogin = {}, onContinueAsGuest = {}, onCreateAccount = {})
     }
 }

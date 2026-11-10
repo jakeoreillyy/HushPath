@@ -20,7 +20,8 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 @Composable
 fun LoginScreen(
     onNavigateToCreateAccount: () -> Unit,
-    onContinueAsGuest: () -> Unit
+    onContinueAsGuest: () -> Unit,
+    onLogin: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -97,7 +98,7 @@ fun LoginScreen(
 
             // Login Button
             Button(
-                onClick = { },
+                onClick = onLogin,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -151,6 +152,6 @@ fun LoginScreen(
 @Composable
 fun LoginScreenPreview() {
     HushPathTheme {
-        LoginScreen(onNavigateToCreateAccount = {}, onContinueAsGuest = {})
+        LoginScreen(onNavigateToCreateAccount = {}, onContinueAsGuest = {}, onLogin = {})
     }
 }
