@@ -22,10 +22,15 @@ fun LoginScreen(
     onNavigateToCreateAccount: () -> Unit,
     onContinueAsGuest: () -> Unit
 ) {
-    // State variables for text fields (design only, no authentication functionality)
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+
+    val textFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Color(0xFF1565C0),
+        unfocusedBorderColor = Color.LightGray,
+        focusedLabelColor = Color(0xFF1565C0)
+    )
 
     Box(
         modifier = Modifier
@@ -49,7 +54,7 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Subtitle based on project context (Quiet-route journey planner)
+            // Subtitle (Quiet-route journey planner)
             Text(
                 text = "The quieter way to walk Dublin.",
                 fontSize = 14.sp,
@@ -58,24 +63,20 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            // Email Input Field (Design Only)
+            // Email Input Field (No functionality)
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
                 label = { Text("Email") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF1565C0),
-                    unfocusedBorderColor = Color.LightGray,
-                    focusedLabelColor = Color(0xFF1565C0)
-                ),
+                colors = textFieldColors,
                 singleLine = true
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Password Input Field (Design Only)
+            // Password Input Field (No functionality)
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
@@ -88,19 +89,15 @@ fun LoginScreen(
                         Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
                     }
                 },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF1565C0),
-                    unfocusedBorderColor = Color.LightGray,
-                    focusedLabelColor = Color(0xFF1565C0)
-                ),
+                colors = textFieldColors,
                 singleLine = true
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Login Button (Zero Functionality / Design Only)
+            // Login Button
             Button(
-                onClick = { /* No functionality as requested */ },
+                onClick = { },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -141,18 +138,9 @@ fun LoginScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Don't have an account? ",
-                    color = Color.Gray,
-                    fontSize = 14.sp
-                )
+                Text(text = "Don't have an account? ", color = Color.Gray, fontSize = 14.sp)
                 TextButton(onClick = onNavigateToCreateAccount) {
-                    Text(
-                        text = "Create Account",
-                        color = Color(0xFF1565C0),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
+                    Text(text = "Create Account", color = Color(0xFF1565C0), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
