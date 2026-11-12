@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">HushPath</string>
+    <string name="login_subtitle">The quieter way to walk Dublin.</string>
+    <string name="email_label">Email</string>
+    <string name="password_label">Password</string>
+    <string name="hide">Hide</string>
+    <string name="show">Show</string>
+    <string name="login">Login</string>
+    <string name="continue_as_guest">Continue as guest</string>
+    <string name="dont_have_account">Don\'t have an account? </string>
+    <string name="create_account">Create Account</string>
 </resources>
