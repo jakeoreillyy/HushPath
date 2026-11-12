@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main] # Pushes to main
+  pull_request:
+    branches: [main] # PRs into main
+  workflow_dispatch: # Allows a manual run from the Actions tab
+
+# A newer push cancels the older run for the same branch or PR, except on main
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# The run can only read the code, not change anything
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: build, test, lint
+    runs-on: ubuntu-latest # Fresh Linux machine provided by GitHub
+    timeout-minutes: 20 # Stop the run if it hasn't finished in 20 minutes
+    steps:
+      - uses: actions/checkout@v7 # Download the repo's code
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25' # Must match gradle/gradle-daemon-jvm.properties
+
+      # Set up Gradle and save downloaded dependencies between runs
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic # The cache option that is free for private repos
+
+      - name: Build debug APK
+        id: build # Lets the steps below check whether the build passed
+        run: ./gradlew assembleDebug
+
+      # The next three steps run even if one of them fails, so every problem
+      # shows in one run. They are skipped if the build itself failed, as they
+      # would only repeat the same compile error.
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./gradlew testDebugUnitTest
+
+      # Fails on lint errors only, not warnings
+      - name: Android lint
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./gradlew lintDebug
+
+      # Build the tests without running them as that requires an emulator
+      - name: Compile instrumented tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./gradlew assembleDebugAndroidTest
+
+      - name: Upload test and lint reports
+        if: ${{ failure() }} # Only run when something above failed
+        uses: actions/upload-artifact@v7 # Attach files to the run page as a download
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: ignore # No error if there are no reports
+          retention-days: 7 # GitHub deletes the download after 7 days
+
+      - name: Upload debug APK
+        if: ${{ success() && github.ref == 'refs/heads/main' }} # Only run when every step passed and is on main
+        uses: actions/upload-artifact@v7
+        with:
+          name: hushpath-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error # Fail the run if no APK is there
+          retention-days: 14 # Keep the APK for 14 days
