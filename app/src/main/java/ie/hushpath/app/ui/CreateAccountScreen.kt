@@ -8,12 +8,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
@@ -50,7 +52,7 @@ fun CreateAccountScreen(
         ) {
             // App Branding Title
             Text(
-                text = "HushPath",
+                text = stringResource(R.string.app_name),
                 fontSize = 36.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -58,9 +60,9 @@ fun CreateAccountScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Subtitle (Quiet-route journey planner)
+            // Subtitle
             Text(
-                text = "The quieter way to walk Dublin.",
+                text = stringResource(R.string.login_subtitle),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -70,7 +72,7 @@ fun CreateAccountScreen(
             OutlinedTextField(
                 value = firstName,
                 onValueChange = { firstName = it },
-                label = { Text("First Name") },
+                label = { Text(stringResource(R.string.first_name_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = textFieldColors,
@@ -82,7 +84,7 @@ fun CreateAccountScreen(
             OutlinedTextField(
                 value = lastName,
                 onValueChange = { lastName = it },
-                label = { Text("Last Name") },
+                label = { Text(stringResource(R.string.last_name_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = textFieldColors,
@@ -91,11 +93,11 @@ fun CreateAccountScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Email Input Field (Design Only)
+            // Email Input Field
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("Email") },
+                label = { Text(stringResource(R.string.email_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = textFieldColors,
@@ -107,14 +109,17 @@ fun CreateAccountScreen(
             val passwordTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation()
             val passwordToggleIcon: @Composable () -> Unit = {
                 TextButton(onClick = { showPassword = !showPassword }) {
-                    Text(if (showPassword) "Hide" else "Show", fontSize = 13.sp)
+                    Text(
+                        text = if (showPassword) stringResource(R.string.hide) else stringResource(R.string.show),
+                        fontSize = 13.sp
+                    )
                 }
             }
 
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.password_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 visualTransformation = passwordTransformation,
@@ -128,7 +133,7 @@ fun CreateAccountScreen(
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
-                label = { Text("Confirm Password") },
+                label = { Text(stringResource(R.string.confirm_password_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 visualTransformation = passwordTransformation,
@@ -151,7 +156,7 @@ fun CreateAccountScreen(
                 )
             ) {
                 Text(
-                    text = "Create account",
+                    text = stringResource(R.string.create_account_button),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -159,14 +164,23 @@ fun CreateAccountScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Login prompt (handled on separate page)
+            // Login prompt
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Already have an account? ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                Text(
+                    text = stringResource(R.string.already_have_account),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp
+                )
                 TextButton(onClick = onNavigateToLogin) {
-                    Text(text = "Login", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        text = stringResource(R.string.login),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
                 }
             }
 
@@ -177,9 +191,18 @@ fun CreateAccountScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Just want to look around? ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                Text(
+                    text = stringResource(R.string.look_around_prompt),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp
+                )
                 TextButton(onClick = onContinueAsGuest) {
-                    Text(text = "Continue as guest", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        text = stringResource(R.string.continue_as_guest),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
                 }
             }
         }
