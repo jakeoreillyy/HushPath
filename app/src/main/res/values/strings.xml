@@ -15,4 +15,5 @@
     <string name="create_account_button">Create account</string>
     <string name="already_have_account">Already have an account? </string>
     <string name="look_around_prompt">Just want to look around? </string>
+    <string name="map_content_description">Map of Dublin</string>
 </resources>

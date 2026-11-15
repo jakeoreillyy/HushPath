@@ -15,4 +15,5 @@
     <string name="create_account_button">Cruthaigh cuntas</string>
     <string name="already_have_account">An bhfuil cuntas agat cheana féin? </string>
     <string name="look_around_prompt">An bhfuil tú ag iarraidh breathnú timpeall? </string>
+    <string name="map_content_description">Léarscáil Bhaile Átha Cliath</string>
 </resources>
