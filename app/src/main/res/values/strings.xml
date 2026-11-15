@@ -16,4 +16,23 @@
     <string name="already_have_account">Already have an account? </string>
     <string name="look_around_prompt">Just want to look around? </string>
     <string name="map_content_description">Map of Dublin</string>
+    <string name="home_where_to">Where to?</string>
+    <string name="home_search_placeholder">Search a Dublin address</string>
+    <string name="home_from_current_location">From current location</string>
+    <string name="saved_place_home">Home</string>
+    <string name="saved_place_work">Work</string>
+    <string name="saved_place_cafe">Cafe</string>
+    <string name="home_clear_destination">Clear destination</string>
+    <string name="home_estimate">%1$d min</string>
+    <string name="home_estimate_detail">%1$.1f km · %2$d min longer than shortest</string>
+    <string name="home_extra_time">Extra time allowed</string>
+    <string name="home_detour_value">Up to %1$.1fx</string>
+    <string name="home_detour_shortest">Shortest</string>
+    <string name="home_detour_max">2x</string>
+    <string name="home_sensory_profile">Sensory profile</string>
+    <string name="sensory_avoid_steps">Avoid steps</string>
+    <string name="sensory_lit_streets">Lit streets</string>
+    <string name="sensory_prefer_parks">Prefer parks</string>
+    <string name="sensory_avoid_busy">Avoid busy places</string>
+    <string name="home_find_quiet_route">Find quiet route</string>
 </resources>

@@ -16,4 +16,23 @@
     <string name="already_have_account">An bhfuil cuntas agat cheana féin? </string>
     <string name="look_around_prompt">An bhfuil tú ag iarraidh breathnú timpeall? </string>
     <string name="map_content_description">Léarscáil Bhaile Átha Cliath</string>
+    <string name="home_where_to">Cá bhfuil tú ag dul?</string>
+    <string name="home_search_placeholder">Cuardaigh seoladh i mBaile Átha Cliath</string>
+    <string name="home_from_current_location">Ó do shuíomh reatha</string>
+    <string name="saved_place_home">Baile</string>
+    <string name="saved_place_work">Obair</string>
+    <string name="saved_place_cafe">Caifé</string>
+    <string name="home_clear_destination">Glan an ceann scríbe</string>
+    <string name="home_estimate">%1$d nóim</string>
+    <string name="home_estimate_detail">%1$.1f km · %2$d nóim níos faide ná an bealach is giorra</string>
+    <string name="home_extra_time">Am breise ceadaithe</string>
+    <string name="home_detour_value">Suas le %1$.1fx</string>
+    <string name="home_detour_shortest">Is giorra</string>
+    <string name="home_detour_max">2x</string>
+    <string name="home_sensory_profile">Próifíl chéadfach</string>
+    <string name="sensory_avoid_steps">Seachain céimeanna</string>
+    <string name="sensory_lit_streets">Sráideanna soilsithe</string>
+    <string name="sensory_prefer_parks">Páirceanna más féidir</string>
+    <string name="sensory_avoid_busy">Seachain áiteanna gnóthacha</string>
+    <string name="home_find_quiet_route">Aimsigh bealach ciúin</string>
 </resources>
