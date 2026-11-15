@@ -28,7 +28,7 @@
     <string name="home_extra_time">Extra time allowed</string>
     <string name="home_detour_value">Up to %1$.1fx</string>
     <string name="home_detour_shortest">Shortest</string>
-    <string name="home_detour_max">2x</string>
+    <string name="home_detour_max" translatable="false">%1$.1fx</string>
     <string name="home_sensory_profile">Sensory profile</string>
     <string name="sensory_avoid_steps">Avoid steps</string>
     <string name="sensory_lit_streets">Lit streets</string>
