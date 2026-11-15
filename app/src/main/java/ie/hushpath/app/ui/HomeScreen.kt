@@ -110,7 +110,7 @@ private data class RouteEstimate(val minutes: Int, val distanceKm: Float, val ex
 private val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onFindQuietRoute: () -> Unit) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val resources = LocalResources.current
@@ -158,7 +158,7 @@ fun HomeScreen() {
                     onOptionChange = { option, checked ->
                         selectedOptions = if (checked) selectedOptions + option else selectedOptions - option
                     },
-                    onFindQuietRoute = {}
+                    onFindQuietRoute = onFindQuietRoute
                 )
             }
         }
@@ -480,7 +480,7 @@ private fun SensoryOptionRow(
 @Composable
 fun HomeScreenPreview() {
     HushPathTheme {
-        HomeScreen()
+        HomeScreen(onFindQuietRoute = {})
     }
 }
 

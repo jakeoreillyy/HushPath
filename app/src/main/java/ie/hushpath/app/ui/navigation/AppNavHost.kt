@@ -8,11 +8,13 @@ import androidx.navigation.compose.rememberNavController
 import ie.hushpath.app.ui.CreateAccountScreen
 import ie.hushpath.app.ui.HomeScreen
 import ie.hushpath.app.ui.LoginScreen
+import ie.hushpath.app.ui.RouteCompareScreen
 
 object Routes {
     const val LOGIN = "login"
     const val CREATE_ACCOUNT = "create_account"
     const val HOME = "home"
+    const val ROUTE_COMPARE = "route_compare"
 }
 
 @Composable
@@ -35,7 +37,14 @@ fun AppNavHost() {
             )
         }
         composable(Routes.HOME) {
-            HomeScreen()
+            HomeScreen(
+                onFindQuietRoute = {
+                    navController.navigate(Routes.ROUTE_COMPARE) { launchSingleTop = true }
+                }
+            )
+        }
+        composable(Routes.ROUTE_COMPARE) {
+            RouteCompareScreen()
         }
     }
 }
