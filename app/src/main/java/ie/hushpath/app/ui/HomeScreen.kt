@@ -1,6 +1,7 @@
 package ie.hushpath.app.ui
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
@@ -59,6 +60,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -109,8 +112,16 @@ private val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extr
 @Composable
 fun HomeScreen() {
     val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val resources = LocalResources.current
     var panelHeight by remember { mutableStateOf(0.dp) }
+
     var query by rememberSaveable { mutableStateOf("") }
+    var destination by rememberSaveable { mutableStateOf<String?>(null) }
+    var detour by rememberSaveable { mutableFloatStateOf(DEFAULT_DETOUR) }
+    var selectedOptions by rememberSaveable { mutableStateOf(emptySet<SensoryOption>()) }
+
+    BackHandler(enabled = destination != null) { destination = null }
 
     Box(modifier = Modifier.fillMaxSize()) {
         HomeMap(bottomPadding = panelHeight)
@@ -120,12 +131,36 @@ fun HomeScreen() {
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { panelHeight = with(density) { it.height.toDp() } }
         ) {
-            SearchSection(
-                query = query,
-                onQueryChange = { query = it },
-                onSearch = {},
-                onSavedPlaceClick = {}
-            )
+            val chosenDestination = destination
+            if (chosenDestination == null) {
+                SearchSection(
+                    query = query,
+                    onQueryChange = { query = it },
+                    onSearch = {
+                        if (query.isNotBlank()) {
+                            focusManager.clearFocus()
+                            destination = query.trim()
+                        }
+                    },
+                    onSavedPlaceClick = { place ->
+                        focusManager.clearFocus()
+                        destination = resources.getString(place.label)
+                    }
+                )
+            } else {
+                RouteOptionsSection(
+                    destination = chosenDestination,
+                    onClearDestination = { destination = null },
+                    estimate = SampleEstimate,
+                    detour = detour,
+                    onDetourChange = { detour = it },
+                    selectedOptions = selectedOptions,
+                    onOptionChange = { option, checked ->
+                        selectedOptions = if (checked) selectedOptions + option else selectedOptions - option
+                    },
+                    onFindQuietRoute = {}
+                )
+            }
         }
     }
 }
