@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ie.hushpath.app.ui.CreateAccountScreen
+import ie.hushpath.app.ui.HistoryScreen
 import ie.hushpath.app.ui.HomeScreen
 import ie.hushpath.app.ui.LoginScreen
 
@@ -13,12 +14,14 @@ object Routes {
     const val LOGIN = "login"
     const val CREATE_ACCOUNT = "create_account"
     const val HOME = "home"
+    const val HISTORY = "history"
 }
 
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
 
+    // Tip: Change startDestination to Routes.HISTORY if you want to preview the History screen immediately on app launch
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
         composable(Routes.LOGIN) {
             LoginScreen(
@@ -35,7 +38,12 @@ fun AppNavHost() {
             )
         }
         composable(Routes.HOME) {
-            HomeScreen()
+            HomeScreen(
+                onNavigateToHistory = { navController.navigate(Routes.HISTORY) }
+            )
+        }
+        composable(Routes.HISTORY) {
+            HistoryScreen()
         }
     }
 }
