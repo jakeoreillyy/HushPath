@@ -1,5 +1,6 @@
 package ie.hushpath.app.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,7 +43,7 @@ fun HistoryScreen() {
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color.White
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(
             modifier = Modifier
@@ -60,7 +60,7 @@ fun HistoryScreen() {
                     text = stringResource(R.string.walk_history_title),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1565C0)
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 // Toggle for demo purposes
@@ -68,12 +68,12 @@ fun HistoryScreen() {
                     Text(
                         text = stringResource(R.string.empty_toggle_label),
                         fontSize = 12.sp,
-                        color = Color.Gray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Switch(
                         checked = !isEmptyState,
                         onCheckedChange = { isEmptyState = !it },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF1565C0))
+                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
                     )
                 }
             }
@@ -91,7 +91,7 @@ fun HistoryScreen() {
                     Text(
                         text = stringResource(R.string.no_walks_yet),
                         fontSize = 18.sp,
-                        color = Color.Gray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -107,14 +107,14 @@ fun HistoryScreen() {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.this_week_label),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1565C0)
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Row(
@@ -133,7 +133,7 @@ fun HistoryScreen() {
                                             Text(
                                                 text = "$score",
                                                 fontSize = 10.sp,
-                                                color = Color(0xFF1565C0)
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Box(
@@ -141,13 +141,13 @@ fun HistoryScreen() {
                                                     .width(20.dp)
                                                     .height((score * 0.9).dp)
                                                     .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                                    .background(Color(0xFF1565C0))
+                                                    .background(MaterialTheme.colorScheme.primary)
                                             )
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Text(
                                                 text = stringResource(dayResId),
                                                 fontSize = 12.sp,
-                                                color = Color.DarkGray,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 fontWeight = FontWeight.Medium
                                             )
                                         }
@@ -164,7 +164,7 @@ fun HistoryScreen() {
                             text = stringResource(R.string.recent_walks_label),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1565C0)
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
@@ -173,7 +173,7 @@ fun HistoryScreen() {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA))
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -187,25 +187,25 @@ fun HistoryScreen() {
                                         text = stringResource(walk.dayResId),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1565C0)
+                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = stringResource(walk.routeResId),
                                         fontSize = 15.sp,
-                                        color = Color.DarkGray
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFE3F2FD)
+                                    color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Text(
                                         text = stringResource(R.string.score_format, walk.score),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1565C0)
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
                             }
@@ -217,7 +217,8 @@ fun HistoryScreen() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HistoryScreenPreview() {
     HushPathTheme {
