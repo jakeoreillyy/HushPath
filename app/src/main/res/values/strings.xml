@@ -15,4 +15,20 @@
     <string name="create_account_button">Create account</string>
     <string name="already_have_account">Already have an account? </string>
     <string name="look_around_prompt">Just want to look around? </string>
+    <string name="walk_history_title">Walk History</string>
+    <string name="empty_toggle_label">Empty</string>
+    <string name="no_walks_yet">No walks yet</string>
+    <string name="this_week_label">This week</string>
+    <string name="recent_walks_label">Recent walks</string>
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="day_sun">Sun</string>
+    <string name="route_home_to_work">Home to Work</string>
+    <string name="route_park_loop">Park loop</string>
+    <string name="route_college_to_library">College to Library</string>
+    <string name="score_format">Score %d</string>
 </resources>

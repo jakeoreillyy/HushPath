@@ -11,33 +11,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
-data class WalkItem(val day: String, val route: String, val score: Int)
+data class WalkItem(val dayResId: Int, val routeResId: Int, val score: Int)
 
 @Composable
 fun HistoryScreen() {
-    // Toggle to demonstrate populated vs empty state during presentation
     var isEmptyState by remember { mutableStateOf(false) }
 
     val sampleWalks = listOf(
-        WalkItem("Mon", "Home to Work", 84),
-        WalkItem("Sat", "Park loop", 91),
-        WalkItem("Wed", "College to Library", 78)
+        WalkItem(R.string.day_mon, R.string.route_home_to_work, 84),
+        WalkItem(R.string.day_sat, R.string.route_park_loop, 91),
+        WalkItem(R.string.day_wed, R.string.route_college_to_library, 78)
     )
 
     val weeklyScores = listOf(
-        Pair("Mon", 80),
-        Pair("Tue", 65),
-        Pair("Wed", 90),
-        Pair("Thu", 75),
-        Pair("Fri", 85),
-        Pair("Sat", 95),
-        Pair("Sun", 70)
+        Pair(R.string.day_mon, 80),
+        Pair(R.string.day_tue, 65),
+        Pair(R.string.day_wed, 90),
+        Pair(R.string.day_thu, 75),
+        Pair(R.string.day_fri, 85),
+        Pair(R.string.day_sat, 95),
+        Pair(R.string.day_sun, 70)
     )
 
     Surface(
@@ -56,7 +57,7 @@ fun HistoryScreen() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Walk History",
+                    text = stringResource(R.string.walk_history_title),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF1565C0)
@@ -64,7 +65,11 @@ fun HistoryScreen() {
 
                 // Toggle for demo purposes
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Empty", fontSize = 12.sp, color = Color.Gray)
+                    Text(
+                        text = stringResource(R.string.empty_toggle_label),
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
                     Switch(
                         checked = !isEmptyState,
                         onCheckedChange = { isEmptyState = !it },
@@ -84,7 +89,7 @@ fun HistoryScreen() {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No walks yet",
+                        text = stringResource(R.string.no_walks_yet),
                         fontSize = 18.sp,
                         color = Color.Gray,
                         fontWeight = FontWeight.Medium
@@ -106,7 +111,7 @@ fun HistoryScreen() {
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
-                                    text = "This week",
+                                    text = stringResource(R.string.this_week_label),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF1565C0)
@@ -119,7 +124,7 @@ fun HistoryScreen() {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.Bottom
                                 ) {
-                                    weeklyScores.forEach { (day, score) ->
+                                    weeklyScores.forEach { (dayResId, score) ->
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Bottom,
@@ -140,7 +145,7 @@ fun HistoryScreen() {
                                             )
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Text(
-                                                text = day,
+                                                text = stringResource(dayResId),
                                                 fontSize = 12.sp,
                                                 color = Color.DarkGray,
                                                 fontWeight = FontWeight.Medium
@@ -156,7 +161,7 @@ fun HistoryScreen() {
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Recent walks",
+                            text = stringResource(R.string.recent_walks_label),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1565C0)
@@ -179,14 +184,14 @@ fun HistoryScreen() {
                             ) {
                                 Column {
                                     Text(
-                                        text = walk.day,
+                                        text = stringResource(walk.dayResId),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF1565C0)
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = walk.route,
+                                        text = stringResource(walk.routeResId),
                                         fontSize = 15.sp,
                                         color = Color.DarkGray
                                     )
@@ -196,7 +201,7 @@ fun HistoryScreen() {
                                     color = Color(0xFFE3F2FD)
                                 ) {
                                     Text(
-                                        text = "Score ${walk.score}",
+                                        text = stringResource(R.string.score_format, walk.score),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
