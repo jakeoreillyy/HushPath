@@ -16,7 +16,8 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
 fun HomeScreen(
-    onNavigateToHistory: () -> Unit = {}
+    onNavigateToHistory: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -54,6 +55,24 @@ fun HomeScreen(
                     text = "View Walk History",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Button to navigate to Settings screen
+            OutlinedButton(
+                onClick = onNavigateToSettings,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = "View Settings",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
