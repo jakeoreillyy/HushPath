@@ -2,8 +2,6 @@ package ie.hushpath.app.ui
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +37,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +74,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.ComposeMapColorScheme
@@ -86,42 +86,47 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 private val DublinCityCentre = LatLng(53.3498, -6.2603)
 private const val CITY_ZOOM = 14f
 
-private enum class SavedPlace(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
-    HOME(R.string.saved_place_home, R.drawable.ic_home),
-    WORK(R.string.saved_place_work, R.drawable.ic_work),
-    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe)
-}
-
-private enum class SensoryOption(@param:StringRes val label: Int) {
-    AVOID_STEPS(R.string.sensory_avoid_steps),
-    LIT_STREETS(R.string.sensory_lit_streets),
-    PREFER_PARKS(R.string.sensory_prefer_parks),
-    AVOID_BUSY(R.string.sensory_avoid_busy)
-}
-
 // The slider goes from the shortest route (1x) to twice its length (2x) in steps of 0.1.
 private const val MIN_DETOUR = 1f
 private const val MAX_DETOUR = 2f
 private const val DETOUR_STEPS = 9
-private const val DEFAULT_DETOUR = 1.5f
-
-private data class RouteEstimate(val minutes: Int, val distanceKm: Float, val extraMinutes: Int)
-
-private val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
 
 @Composable
-fun HomeScreen(onFindQuietRoute: () -> Unit) {
+fun HomeScreen(viewModel: PlanViewModel, onFindQuietRoute: () -> Unit) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val choices by viewModel.choices.collectAsStateWithLifecycle()
+
+    HomeContent(
+        uiState = uiState,
+        choices = choices,
+        onChooseDestination = viewModel::chooseDestination,
+        onClearDestination = viewModel::clearDestination,
+        onDetourChange = viewModel::setDetour,
+        onSensoryOptionChange = viewModel::setSensoryOption,
+        onFindQuietRoute = onFindQuietRoute
+    )
+}
+
+@Composable
+private fun HomeContent(
+    uiState: PlanUiState,
+    choices: TripChoices,
+    onChooseDestination: (String) -> Unit,
+    onClearDestination: () -> Unit,
+    onDetourChange: (Float) -> Unit,
+    onSensoryOptionChange: (SensoryOption, Boolean) -> Unit,
+    onFindQuietRoute: () -> Unit
+) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val resources = LocalResources.current
     var panelHeight by remember { mutableStateOf(0.dp) }
 
     var query by rememberSaveable { mutableStateOf("") }
-    var destination by rememberSaveable { mutableStateOf<String?>(null) }
-    var detour by rememberSaveable { mutableFloatStateOf(DEFAULT_DETOUR) }
-    var selectedOptions by rememberSaveable { mutableStateOf(emptySet<SensoryOption>()) }
 
-    BackHandler(enabled = destination != null) { destination = null }
+    val success = uiState as? PlanUiState.Success
+
+    BackHandler(enabled = choices.destination != null, onBack = onClearDestination)
 
     Box(modifier = Modifier.fillMaxSize()) {
         HomeMap(bottomPadding = panelHeight)
@@ -131,33 +136,33 @@ fun HomeScreen(onFindQuietRoute: () -> Unit) {
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { panelHeight = with(density) { it.height.toDp() } }
         ) {
-            val chosenDestination = destination
-            if (chosenDestination == null) {
+            val destination = choices.destination
+            if (destination == null) {
                 SearchSection(
                     query = query,
                     onQueryChange = { query = it },
+                    savedPlaces = success?.savedPlaces.orEmpty(),
+                    isLoading = uiState is PlanUiState.Loading,
                     onSearch = {
                         if (query.isNotBlank()) {
                             focusManager.clearFocus()
-                            destination = query.trim()
+                            onChooseDestination(query.trim())
                         }
                     },
                     onSavedPlaceClick = { place ->
                         focusManager.clearFocus()
-                        destination = resources.getString(place.label)
+                        onChooseDestination(resources.getString(place.label))
                     }
                 )
             } else {
                 RouteOptionsSection(
-                    destination = chosenDestination,
-                    onClearDestination = { destination = null },
-                    estimate = SampleEstimate,
-                    detour = detour,
-                    onDetourChange = { detour = it },
-                    selectedOptions = selectedOptions,
-                    onOptionChange = { option, checked ->
-                        selectedOptions = if (checked) selectedOptions + option else selectedOptions - option
-                    },
+                    destination = destination,
+                    onClearDestination = onClearDestination,
+                    estimate = success?.estimate,
+                    detour = choices.detour,
+                    onDetourChange = onDetourChange,
+                    selectedOptions = choices.sensoryOptions,
+                    onOptionChange = onSensoryOptionChange,
                     onFindQuietRoute = onFindQuietRoute
                 )
             }
@@ -213,6 +218,8 @@ private fun HomePanel(
 private fun SearchSection(
     query: String,
     onQueryChange: (String) -> Unit,
+    savedPlaces: List<SavedPlace>,
+    isLoading: Boolean,
     onSearch: () -> Unit,
     onSavedPlaceClick: (SavedPlace) -> Unit,
     modifier: Modifier = Modifier
@@ -256,25 +263,37 @@ private fun SearchSection(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (isLoading) {
+            Spacer(modifier = Modifier.height(12.dp))
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        } else if (savedPlaces.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            SavedPlaceChips(savedPlaces = savedPlaces, onSavedPlaceClick = onSavedPlaceClick)
+        }
+    }
+}
 
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SavedPlace.entries.forEach { place ->
-                AssistChip(
-                    onClick = { onSavedPlaceClick(place) },
-                    label = { Text(stringResource(place.label)) },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(place.icon),
-                            contentDescription = null,
-                            modifier = Modifier.size(AssistChipDefaults.IconSize)
-                        )
-                    }
-                )
-            }
+@Composable
+private fun SavedPlaceChips(
+    savedPlaces: List<SavedPlace>,
+    onSavedPlaceClick: (SavedPlace) -> Unit
+) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        savedPlaces.forEach { place ->
+            AssistChip(
+                onClick = { onSavedPlaceClick(place) },
+                label = { Text(stringResource(place.label)) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(place.icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(AssistChipDefaults.IconSize)
+                    )
+                }
+            )
         }
     }
 }
@@ -283,7 +302,7 @@ private fun SearchSection(
 private fun RouteOptionsSection(
     destination: String,
     onClearDestination: () -> Unit,
-    estimate: RouteEstimate,
+    estimate: RouteEstimate?,
     detour: Float,
     onDetourChange: (Float) -> Unit,
     selectedOptions: Set<SensoryOption>,
@@ -321,27 +340,29 @@ private fun RouteOptionsSection(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (estimate != null) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.home_estimate, estimate.minutes),
-                modifier = Modifier.alignByBaseline(),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = stringResource(
-                    R.string.home_estimate_detail,
-                    estimate.distanceKm,
-                    estimate.extraMinutes
-                ),
-                modifier = Modifier
-                    .alignByBaseline()
-                    .weight(1f),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.home_estimate, estimate.minutes),
+                    modifier = Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(
+                        R.string.home_estimate_detail,
+                        estimate.distanceKm,
+                        estimate.extraMinutes
+                    ),
+                    modifier = Modifier
+                        .alignByBaseline()
+                        .weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -480,7 +501,15 @@ private fun SensoryOptionRow(
 @Composable
 fun HomeScreenPreview() {
     HushPathTheme {
-        HomeScreen(onFindQuietRoute = {})
+        HomeContent(
+            uiState = PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = SampleEstimate),
+            choices = TripChoices(),
+            onChooseDestination = {},
+            onClearDestination = {},
+            onDetourChange = {},
+            onSensoryOptionChange = { _, _ -> },
+            onFindQuietRoute = {}
+        )
     }
 }
 
@@ -490,7 +519,14 @@ fun HomeScreenPreview() {
 private fun SearchSectionPreview() {
     HushPathTheme {
         HomePanel {
-            SearchSection(query = "", onQueryChange = {}, onSearch = {}, onSavedPlaceClick = {})
+            SearchSection(
+                query = "",
+                onQueryChange = {},
+                savedPlaces = SavedPlace.entries,
+                isLoading = false,
+                onSearch = {},
+                onSavedPlaceClick = {}
+            )
         }
     }
 }

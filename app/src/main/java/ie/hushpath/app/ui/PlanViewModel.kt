@@ -1,0 +1,70 @@
+package ie.hushpath.app.ui
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import ie.hushpath.app.R
+import java.io.Serializable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class SavedPlace(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
+    HOME(R.string.saved_place_home, R.drawable.ic_home),
+    WORK(R.string.saved_place_work, R.drawable.ic_work),
+    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe)
+}
+
+enum class SensoryOption(@param:StringRes val label: Int) {
+    AVOID_STEPS(R.string.sensory_avoid_steps),
+    LIT_STREETS(R.string.sensory_lit_streets),
+    PREFER_PARKS(R.string.sensory_prefer_parks),
+    AVOID_BUSY(R.string.sensory_avoid_busy)
+}
+
+data class RouteEstimate(val minutes: Int, val distanceKm: Float, val extraMinutes: Int)
+
+const val DEFAULT_DETOUR = 1.5f
+
+val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
+
+data class TripChoices(
+    val destination: String? = null,
+    val detour: Float = DEFAULT_DETOUR,
+    val sensoryOptions: Set<SensoryOption> = emptySet()
+) : Serializable
+
+sealed interface PlanUiState {
+    data object Loading : PlanUiState
+    data class Success(val savedPlaces: List<SavedPlace>, val estimate: RouteEstimate) : PlanUiState
+    data object Empty : PlanUiState
+    data object Error : PlanUiState
+}
+
+private const val CHOICES_KEY = "choices"
+
+class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<PlanUiState>(
+        PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = SampleEstimate)
+    )
+    val uiState: StateFlow<PlanUiState> = _uiState.asStateFlow()
+
+    val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
+
+    fun chooseDestination(name: String) = updateChoices { it.copy(destination = name) }
+
+    fun clearDestination() = updateChoices { it.copy(destination = null) }
+
+    fun setDetour(detour: Float) = updateChoices { it.copy(detour = detour) }
+
+    fun setSensoryOption(option: SensoryOption, selected: Boolean) = updateChoices {
+        val options = if (selected) it.sensoryOptions + option else it.sensoryOptions - option
+        it.copy(sensoryOptions = options)
+    }
+
+    private fun updateChoices(change: (TripChoices) -> TripChoices) {
+        savedStateHandle[CHOICES_KEY] = change(choices.value)
+    }
+}

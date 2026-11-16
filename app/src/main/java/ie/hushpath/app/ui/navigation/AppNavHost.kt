@@ -1,6 +1,7 @@
 package ie.hushpath.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -8,6 +9,7 @@ import androidx.navigation.compose.rememberNavController
 import ie.hushpath.app.ui.CreateAccountScreen
 import ie.hushpath.app.ui.HomeScreen
 import ie.hushpath.app.ui.LoginScreen
+import ie.hushpath.app.ui.PlanViewModel
 import ie.hushpath.app.ui.RouteCompareScreen
 
 object Routes {
@@ -20,6 +22,7 @@ object Routes {
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
+    val planViewModel: PlanViewModel = viewModel()
 
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
         composable(Routes.LOGIN) {
@@ -38,6 +41,7 @@ fun AppNavHost() {
         }
         composable(Routes.HOME) {
             HomeScreen(
+                viewModel = planViewModel,
                 onFindQuietRoute = {
                     navController.navigate(Routes.ROUTE_COMPARE) { launchSingleTop = true }
                 }
