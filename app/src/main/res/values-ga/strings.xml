@@ -1,18 +1,3 @@
 <resources>
     <string name="app_name">HushPath</string>
-    <string name="login_subtitle">An bealach is ciúine chun siúl i mBaile Átha Cliath.</string>
-    <string name="email_label">Ríomhphost</string>
-    <string name="password_label">Pasfhocal</string>
-    <string name="hide">Folaigh</string>
-    <string name="show">Taispeáin</string>
-    <string name="login">Logáil isteach</string>
-    <string name="continue_as_guest">Lean ort mar aoi</string>
-    <string name="dont_have_account">Nach bhfuil cuntas agat? </string>
-    <string name="create_account">Cruthaigh Cuntas</string>
-    <string name="first_name_label">Céadainm</string>
-    <string name="last_name_label">Sloinne</string>
-    <string name="confirm_password_label">Deimhnigh an Pasfhocal</string>
-    <string name="create_account_button">Cruthaigh cuntas</string>
-    <string name="already_have_account">An bhfuil cuntas agat cheana féin? </string>
-    <string name="look_around_prompt">An bhfuil tú ag iarraidh breathnú timpeall? </string>
 </resources>

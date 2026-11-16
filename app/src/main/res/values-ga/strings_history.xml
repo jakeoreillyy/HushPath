@@ -1,0 +1,18 @@
+<resources>
+    <string name="walk_history_title">Stair na Siúlóidí</string>
+    <string name="empty_toggle_label">Folamh</string>
+    <string name="no_walks_yet">Gan siúlóidí fós</string>
+    <string name="this_week_label">An tseachtain seo</string>
+    <string name="recent_walks_label">Siúlóidí a rinneadh le déanaí</string>
+    <string name="day_mon">Luan</string>
+    <string name="day_tue">Máirt</string>
+    <string name="day_wed">Céad</string>
+    <string name="day_thu">Déar</string>
+    <string name="day_fri">Aoine</string>
+    <string name="day_sat">Sath</string>
+    <string name="day_sun">Domh</string>
+    <string name="route_home_to_work">Baile go Obair</string>
+    <string name="route_park_loop">Timpeallán an Pháirc</string>
+    <string name="route_college_to_library">Coláiste go Leabharlann</string>
+    <string name="score_format">Scór %d</string>
+</resources>

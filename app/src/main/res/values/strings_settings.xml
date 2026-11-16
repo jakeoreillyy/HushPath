@@ -1,0 +1,15 @@
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="account_section">Account</string>
+    <string name="guest_user">Guest</string>
+    <string name="sign_in">Sign In</string>
+    <string name="log_out">Log Out</string>
+    <string name="sensory_profile_section">Sensory Profile</string>
+    <string name="avoid_steps">Avoid steps</string>
+    <string name="prefer_lit_streets">Prefer lit streets</string>
+    <string name="prefer_parks">Prefer parks</string>
+    <string name="appearance_language_section">Appearance &amp; Language</string>
+    <string name="dark_theme_option">Dark Theme</string>
+    <string name="language_option">Language</string>
+    <string name="saved_places_section">Saved Places</string>
+</resources>
