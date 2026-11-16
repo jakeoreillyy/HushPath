@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -92,7 +93,12 @@ private const val MAX_DETOUR = 2f
 private const val DETOUR_STEPS = 9
 
 @Composable
-fun HomeScreen(viewModel: PlanViewModel, onFindQuietRoute: () -> Unit) {
+fun HomeScreen(
+    viewModel: PlanViewModel,
+    onFindQuietRoute: () -> Unit,
+    onNavigateToHistory: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {}
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val choices by viewModel.choices.collectAsStateWithLifecycle()
 
@@ -103,7 +109,9 @@ fun HomeScreen(viewModel: PlanViewModel, onFindQuietRoute: () -> Unit) {
         onClearDestination = viewModel::clearDestination,
         onDetourChange = viewModel::setDetour,
         onSensoryOptionChange = viewModel::setSensoryOption,
-        onFindQuietRoute = onFindQuietRoute
+        onFindQuietRoute = onFindQuietRoute,
+        onNavigateToHistory = onNavigateToHistory,
+        onNavigateToSettings = onNavigateToSettings
     )
 }
 
@@ -115,7 +123,9 @@ private fun HomeContent(
     onClearDestination: () -> Unit,
     onDetourChange: (Float) -> Unit,
     onSensoryOptionChange: (SensoryOption, Boolean) -> Unit,
-    onFindQuietRoute: () -> Unit
+    onFindQuietRoute: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
@@ -130,6 +140,17 @@ private fun HomeContent(
 
     Box(modifier = Modifier.fillMaxSize()) {
         HomeMap(bottomPadding = panelHeight)
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HomeNavChip(label = stringResource(R.string.walk_history_title), onClick = onNavigateToHistory)
+            HomeNavChip(label = stringResource(R.string.settings_title), onClick = onNavigateToSettings)
+        }
 
         HomePanel(
             modifier = Modifier
@@ -168,6 +189,17 @@ private fun HomeContent(
             }
         }
     }
+}
+
+@Composable
+private fun HomeNavChip(label: String, onClick: () -> Unit) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label) },
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = MaterialTheme.colorScheme.background
+        )
+    )
 }
 
 @Composable
@@ -508,7 +540,9 @@ fun HomeScreenPreview() {
             onClearDestination = {},
             onDetourChange = {},
             onSensoryOptionChange = { _, _ -> },
-            onFindQuietRoute = {}
+            onFindQuietRoute = {},
+            onNavigateToHistory = {},
+            onNavigateToSettings = {}
         )
     }
 }

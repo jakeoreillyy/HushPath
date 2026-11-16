@@ -7,16 +7,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ie.hushpath.app.ui.CreateAccountScreen
+import ie.hushpath.app.ui.HistoryScreen
 import ie.hushpath.app.ui.HomeScreen
 import ie.hushpath.app.ui.LoginScreen
 import ie.hushpath.app.ui.PlanViewModel
 import ie.hushpath.app.ui.RouteCompareScreen
+import ie.hushpath.app.ui.SettingsScreen
 
 object Routes {
     const val LOGIN = "login"
     const val CREATE_ACCOUNT = "create_account"
     const val HOME = "home"
     const val ROUTE_COMPARE = "route_compare"
+    const val HISTORY = "history"
+    const val SETTINGS = "settings"
 }
 
 @Composable
@@ -44,11 +48,19 @@ fun AppNavHost() {
                 viewModel = planViewModel,
                 onFindQuietRoute = {
                     navController.navigate(Routes.ROUTE_COMPARE) { launchSingleTop = true }
-                }
+                },
+                onNavigateToHistory = { navController.navigate(Routes.HISTORY) },
+                onNavigateToSettings = { navController.navigate(Routes.SETTINGS) }
             )
         }
         composable(Routes.ROUTE_COMPARE) {
             RouteCompareScreen()
+        }
+        composable(Routes.HISTORY) {
+            HistoryScreen()
+        }
+        composable(Routes.SETTINGS) {
+            SettingsScreen()
         }
     }
 }
