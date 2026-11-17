@@ -15,8 +15,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.ComposeMapColorScheme
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
+
+private val DublinCityCentre = LatLng(53.3498, -6.2603)
+private const val WALK_MAP_ZOOM = 15f
 
 @Composable
 fun ActiveWalkScreen(
@@ -38,30 +46,18 @@ fun ActiveWalkScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            // Stops the map and buttons at the system navigation bar.
+            .navigationBarsPadding()
     ) {
-        // Map Area Placeholder (Background)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "🗺️ Map View Placeholder",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                if (uiState is ActiveWalkUiState.Active) {
-                    Text(
-                        text = "Navigating to ${(uiState as ActiveWalkUiState.Active).destinationName}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+        // Map (Background)
+        val cameraPositionState = rememberCameraPositionState {
+            position = CameraPosition.fromLatLngZoom(DublinCityCentre, WALK_MAP_ZOOM)
         }
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = cameraPositionState,
+            mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM
+        )
 
         // Foreground Content
         Column(
@@ -179,6 +175,9 @@ fun ActiveWalkScreen(
                             .weight(1f)
                             .height(54.dp),
                         shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ),
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
                     ) {
                         Text(
@@ -207,7 +206,7 @@ fun ActiveWalkScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
         }
     }
