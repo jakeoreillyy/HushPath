@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,7 +25,7 @@ fun RouteCompareScreen(
     viewModel: PlanViewModel? = null,
     onStartWalk: () -> Unit = {}
 ) {
-    val choices by viewModel?.choices?.collectAsState() ?: androidx.compose.runtime.mutableStateOf(TripChoices())
+    val choices by viewModel?.choices?.collectAsState() ?: remember { mutableStateOf(TripChoices()) }
     val destination = choices.destination ?: "Grand Canal Dock"
 
     Box(
