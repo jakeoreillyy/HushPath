@@ -24,7 +24,6 @@ fun CreateAccountScreen(
     onContinueAsGuest: () -> Unit,
     onCreateAccount: () -> Unit
 ) {
-    // State variables for text fields (design only, no authentication functionality)
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -67,7 +66,7 @@ fun CreateAccountScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             OutlinedTextField(
                 value = firstName,
@@ -79,7 +78,7 @@ fun CreateAccountScreen(
                 singleLine = true
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = lastName,
@@ -91,7 +90,7 @@ fun CreateAccountScreen(
                 singleLine = true
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Email Input Field
             OutlinedTextField(
@@ -106,29 +105,26 @@ fun CreateAccountScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val passwordTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation()
-            val passwordToggleIcon: @Composable () -> Unit = {
-                TextButton(onClick = { showPassword = !showPassword }) {
-                    Text(
-                        text = if (showPassword) stringResource(R.string.hide) else stringResource(R.string.show),
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
                 label = { Text(stringResource(R.string.password_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                visualTransformation = passwordTransformation,
-                trailingIcon = passwordToggleIcon,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { showPassword = !showPassword }) {
+                        Text(
+                            text = if (showPassword) stringResource(R.string.hide) else stringResource(R.string.show),
+                            fontSize = 13.sp
+                        )
+                    }
+                },
                 colors = textFieldColors,
                 singleLine = true
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = confirmPassword,
@@ -136,8 +132,15 @@ fun CreateAccountScreen(
                 label = { Text(stringResource(R.string.confirm_password_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                visualTransformation = passwordTransformation,
-                trailingIcon = passwordToggleIcon,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { showPassword = !showPassword }) {
+                        Text(
+                            text = if (showPassword) stringResource(R.string.hide) else stringResource(R.string.show),
+                            fontSize = 13.sp
+                        )
+                    }
+                },
                 colors = textFieldColors,
                 singleLine = true
             )
@@ -184,7 +187,7 @@ fun CreateAccountScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Guest prompt
             Row(

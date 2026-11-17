@@ -6,6 +6,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import ie.hushpath.app.ui.ActiveWalkScreen
 import ie.hushpath.app.ui.CreateAccountScreen
 import ie.hushpath.app.ui.HistoryScreen
 import ie.hushpath.app.ui.HomeScreen
@@ -19,6 +20,7 @@ object Routes {
     const val CREATE_ACCOUNT = "create_account"
     const val HOME = "home"
     const val ROUTE_COMPARE = "route_compare"
+    const val ACTIVE_WALK = "active_walk"
     const val HISTORY = "history"
     const val SETTINGS = "settings"
 }
@@ -54,7 +56,18 @@ fun AppNavHost() {
             )
         }
         composable(Routes.ROUTE_COMPARE) {
-            RouteCompareScreen()
+            RouteCompareScreen(
+                viewModel = planViewModel,
+                onStartWalk = { navController.navigate(Routes.ACTIVE_WALK) }
+            )
+        }
+        composable(Routes.ACTIVE_WALK) {
+            ActiveWalkScreen(
+                planViewModel = planViewModel,
+                onStopWalk = {
+                    navController.popBackStack(Routes.HOME, inclusive = false)
+                }
+            )
         }
         composable(Routes.HISTORY) {
             HistoryScreen()
