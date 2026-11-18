@@ -5,6 +5,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+// The state holds data only. The screen turns these into text with string resources.
+enum class ThemeOption { FOLLOW_SYSTEM, LIGHT, DARK }
+
+enum class AppLanguage { ENGLISH, IRISH }
+
 // Sealed UI state representing different states of the settings screen
 sealed interface SettingsUiState {
     object Loading : SettingsUiState
@@ -12,9 +17,9 @@ sealed interface SettingsUiState {
         val avoidSteps: Boolean,
         val preferLitStreets: Boolean,
         val preferParks: Boolean,
-        val darkThemeOption: String,
-        val language: String,
-        val savedPlaces: List<String>,
+        val darkThemeOption: ThemeOption,
+        val language: AppLanguage,
+        val savedPlaces: List<SavedPlace>,
         val userEmail: String?
     ) : SettingsUiState
     object Error : SettingsUiState
@@ -27,9 +32,9 @@ class SettingsViewModel : ViewModel() {
             avoidSteps = true,
             preferLitStreets = true,
             preferParks = false,
-            darkThemeOption = "Follow System",
-            language = "English",
-            savedPlaces = listOf("Home", "Work", "Cafe"),
+            darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
+            language = AppLanguage.ENGLISH,
+            savedPlaces = listOf(SavedPlace.HOME, SavedPlace.WORK, SavedPlace.CAFE),
             userEmail = null // Default as Guest
         )
     )

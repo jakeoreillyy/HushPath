@@ -3,12 +3,15 @@ package ie.hushpath.app.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -19,6 +22,8 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
 fun SettingsScreen(
+    onSignIn: () -> Unit = {},
+    onLogOut: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -35,18 +40,20 @@ fun SettingsScreen(
             }
             is SettingsUiState.Error -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Error loading settings")
+                    Text(stringResource(R.string.settings_error))
                 }
             }
             is SettingsUiState.Empty -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No settings found")
+                    Text(stringResource(R.string.settings_empty))
                 }
             }
             is SettingsUiState.Success -> {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
+                        // Keeps the title and cards clear of the system bars and any display cutout.
+                        .safeDrawingPadding()
                         .padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
@@ -85,9 +92,10 @@ fun SettingsScreen(
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
-                                    TextButton(onClick = { }) {
+                                    val signedIn = state.userEmail != null
+                                    TextButton(onClick = if (signedIn) onLogOut else onSignIn) {
                                         Text(
-                                            text = if (state.userEmail != null) stringResource(R.string.log_out) else stringResource(R.string.sign_in),
+                                            text = stringResource(if (signedIn) R.string.log_out else R.string.sign_in),
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -113,47 +121,21 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                // Avoid steps switch
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(stringResource(R.string.avoid_steps), fontSize = 14.sp)
-                                    Switch(
-                                        checked = state.avoidSteps,
-                                        onCheckedChange = { viewModel.toggleAvoidSteps(it) },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                                    )
-                                }
-
-                                // Prefer lit streets switch
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(stringResource(R.string.prefer_lit_streets), fontSize = 14.sp)
-                                    Switch(
-                                        checked = state.preferLitStreets,
-                                        onCheckedChange = { viewModel.togglePreferLitStreets(it) },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                                    )
-                                }
-
-                                // Prefer parks switch
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(stringResource(R.string.prefer_parks), fontSize = 14.sp)
-                                    Switch(
-                                        checked = state.preferParks,
-                                        onCheckedChange = { viewModel.togglePreferParks(it) },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                                    )
-                                }
+                                SettingsSwitchRow(
+                                    label = stringResource(R.string.avoid_steps),
+                                    checked = state.avoidSteps,
+                                    onCheckedChange = { viewModel.toggleAvoidSteps(it) }
+                                )
+                                SettingsSwitchRow(
+                                    label = stringResource(R.string.prefer_lit_streets),
+                                    checked = state.preferLitStreets,
+                                    onCheckedChange = { viewModel.togglePreferLitStreets(it) }
+                                )
+                                SettingsSwitchRow(
+                                    label = stringResource(R.string.prefer_parks),
+                                    checked = state.preferParks,
+                                    onCheckedChange = { viewModel.togglePreferParks(it) }
+                                )
                             }
                         }
                     }
@@ -178,7 +160,7 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(stringResource(R.string.dark_theme_option), fontSize = 14.sp)
-                                    Text(state.darkThemeOption, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(state.darkThemeOption.labelRes()), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(
@@ -186,7 +168,7 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(stringResource(R.string.language_option), fontSize = 14.sp)
-                                    Text(state.language, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(state.language.labelRes()), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
@@ -209,7 +191,7 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 state.savedPlaces.forEach { place ->
                                     Text(
-                                        text = "• $place",
+                                        text = "• " + stringResource(place.label),
                                         fontSize = 14.sp,
                                         modifier = Modifier.padding(vertical = 4.dp),
                                         color = MaterialTheme.colorScheme.onSurface
@@ -222,6 +204,44 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+// The whole row is one toggleable node so TalkBack reads "<label>, switch, on/off" and the
+// label is tappable too. The Switch itself is display-only (onCheckedChange = null).
+@Composable
+private fun SettingsSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
+private fun ThemeOption.labelRes(): Int = when (this) {
+    ThemeOption.FOLLOW_SYSTEM -> R.string.theme_follow_system
+    ThemeOption.LIGHT -> R.string.theme_light
+    ThemeOption.DARK -> R.string.theme_dark
+}
+
+private fun AppLanguage.labelRes(): Int = when (this) {
+    AppLanguage.ENGLISH -> R.string.language_english
+    AppLanguage.IRISH -> R.string.language_irish
 }
 
 @Preview(name = "Light", showBackground = true)
