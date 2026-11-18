@@ -81,4 +81,27 @@
     <string name="route_compare_destination">Destination: %1$s</string>
     <string name="route_compare_no_destination">No destination chosen</string>
     <string name="route_compare_quiet_summary">Quiet route: %1$.1f km · %2$d min (%3$d min longer than shortest)</string>
+    <string name="route_compare_back">Back</string>
+    <string name="route_compare_quiet_label">Quiet route</string>
+    <string name="route_compare_shortest_label">Shortest route</string>
+    <string name="route_compare_recommended">Recommended</string>
+    <string name="route_compare_distance">%1$.1f km</string>
+    <string name="route_compare_card_description">%1$s, score %2$d, %3$d minutes, %4$.1f kilometres</string>
+    <string name="route_compare_difference">+%1$d min, +%2$.1f km for a quieter walk</string>
+    <string name="route_compare_map_placeholder">Map coming soon</string>
+    <string name="route_compare_map_description">Sample map showing the quiet and shortest routes</string>
+    <string name="route_compare_legend_quiet">Quiet (solid line)</string>
+    <string name="route_compare_legend_shortest">Shortest (dashed line)</string>
+    <string name="route_compare_why_title">Why this route</string>
+    <string name="route_reason_avoids_works">Works zones avoided: %1$d</string>
+    <string name="route_reason_quieter">%1$d%% quieter than shortest</string>
+    <string name="route_reason_away_main_roads">Away from loud main roads</string>
+    <string name="route_compare_freshness">%1$s, %2$s</string>
+    <string name="route_compare_freshness_crowds">Crowds: measured %1$d min ago</string>
+    <string name="route_compare_freshness_works_estimated">Works: estimated</string>
+    <string name="route_compare_freshness_works_confirmed">Works: confirmed</string>
+    <string name="route_compare_loading">Finding routes…</string>
+    <string name="route_compare_empty">No route found</string>
+    <string name="route_compare_error">Could not load routes</string>
+    <string name="route_compare_retry">Try again</string>
 </resources>
