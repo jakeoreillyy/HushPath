@@ -34,26 +34,27 @@ fun AppNavHost() {
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
         composable(Routes.LOGIN) {
             LoginScreen(
-                onLogin = { navController.navigateToHome() },
-                onContinueAsGuest = { navController.navigateToHome() },
-                onNavigateToCreateAccount = { navController.navigate(Routes.CREATE_ACCOUNT) }
+                // dropUnlessResumed ignores repeat taps while a transition is running.
+                onLogin = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.HOME) },
+                onContinueAsGuest = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.HOME) },
+                onNavigateToCreateAccount = dropUnlessResumed { navController.navigate(Routes.CREATE_ACCOUNT) }
             )
         }
         composable(Routes.CREATE_ACCOUNT) {
             CreateAccountScreen(
-                onCreateAccount = { navController.popBackStack() },
-                onNavigateToLogin = { navController.popBackStack() },
-                onContinueAsGuest = { navController.navigateToHome() }
+                onCreateAccount = dropUnlessResumed { navController.popBackStack() },
+                onNavigateToLogin = dropUnlessResumed { navController.popBackStack() },
+                onContinueAsGuest = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.HOME) }
             )
         }
         composable(Routes.HOME) {
             HomeScreen(
                 viewModel = planViewModel,
-                onFindQuietRoute = {
+                onFindQuietRoute = dropUnlessResumed {
                     navController.navigate(Routes.ROUTE_COMPARE) { launchSingleTop = true }
                 },
-                onNavigateToHistory = { navController.navigate(Routes.HISTORY) },
-                onNavigateToSettings = { navController.navigate(Routes.SETTINGS) }
+                onNavigateToHistory = dropUnlessResumed { navController.navigate(Routes.HISTORY) },
+                onNavigateToSettings = dropUnlessResumed { navController.navigate(Routes.SETTINGS) }
             )
         }
         composable(Routes.ROUTE_COMPARE) {
@@ -67,7 +68,7 @@ fun AppNavHost() {
         composable(Routes.ACTIVE_WALK) {
             ActiveWalkScreen(
                 planViewModel = planViewModel,
-                onStopWalk = {
+                onStopWalk = dropUnlessResumed {
                     navController.popBackStack(Routes.HOME, inclusive = false)
                 }
             )
@@ -76,14 +77,23 @@ fun AppNavHost() {
             HistoryScreen()
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen()
+            SettingsScreen(
+                // Opens Login on top of Settings, so Back returns here. Signing in from it
+                // clears the whole back stack, leaving a single Home.
+                onSignIn = dropUnlessResumed {
+                    navController.navigate(Routes.LOGIN) { launchSingleTop = true }
+                },
+                // Ending the session comes with accounts; for now this only returns to Login.
+                onLogOut = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.LOGIN) }
+            )
         }
     }
 }
 
-// Clears login/create_account off the back stack so Back from Home exits the app.
-private fun NavHostController.navigateToHome() {
-    navigate(Routes.HOME) {
-        popUpTo(Routes.LOGIN) { inclusive = true }
+// Makes route the only screen on the back stack, so Back from it exits the app.
+// Popping the whole graph also removes a Home and Settings left below a Login opened from Settings.
+private fun NavHostController.navigateAndClearBackStack(route: String) {
+    navigate(route) {
+        popUpTo(graph.id) { inclusive = true }
     }
 }
