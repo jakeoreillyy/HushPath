@@ -87,7 +87,6 @@
     <string name="route_compare_distance">%1$.1f km</string>
     <string name="route_compare_card_description">%1$s, scór %2$d, %3$d nóiméad, %4$.1f ciliméadar</string>
     <string name="route_compare_difference">+%1$d nóim, +%2$.1f km le haghaidh siúlóid níos ciúine</string>
-    <string name="route_compare_map_placeholder">Léarscáil ag teacht go luath</string>
     <string name="route_compare_map_description">Léarscáil samplach a thaispeánann an bealach ciúin agus an bealach is giorra</string>
     <string name="route_compare_legend_quiet">Ciúin (líne sholadach)</string>
     <string name="route_compare_legend_shortest">An bealach is giorra (líne bhriste)</string>

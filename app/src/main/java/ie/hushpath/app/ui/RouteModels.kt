@@ -40,10 +40,12 @@ sealed interface RouteCompareUiState {
 val SampleRouteComparison = RouteComparison(
     quiet = RouteResult(
         path = listOf(
-            RoutePoint(53.3440, -6.2672),
-            RoutePoint(53.3456, -6.2650),
-            RoutePoint(53.3477, -6.2661),
-            RoutePoint(53.3490, -6.2630),
+            RoutePoint(53.3441, -6.2560),
+            RoutePoint(53.3446, -6.2594),
+            RoutePoint(53.3444, -6.2628),
+            RoutePoint(53.3461, -6.2638),
+            RoutePoint(53.3469, -6.2635),
+            RoutePoint(53.3490, -6.2615),
             RoutePoint(53.3498, -6.2603)
         ),
         distanceKm = 1.1f,
@@ -57,8 +59,9 @@ val SampleRouteComparison = RouteComparison(
     ),
     shortest = RouteResult(
         path = listOf(
-            RoutePoint(53.3440, -6.2672),
-            RoutePoint(53.3465, -6.2640),
+            RoutePoint(53.3441, -6.2560),
+            RoutePoint(53.3446, -6.2594),
+            RoutePoint(53.3472, -6.2592),
             RoutePoint(53.3498, -6.2603)
         ),
         distanceKm = 0.9f,
