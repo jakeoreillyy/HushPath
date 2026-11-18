@@ -35,6 +35,16 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun routeDefaultsToQuietAndCanBeSwitched() {
+        val viewModel = PlanViewModel(SavedStateHandle())
+        assertEquals(RouteType.QUIET, viewModel.choices.value.route)
+
+        viewModel.selectRoute(RouteType.SHORTEST)
+
+        assertEquals(RouteType.SHORTEST, viewModel.choices.value.route)
+    }
+
+    @Test
     fun chooseAndClearDestination() {
         val viewModel = PlanViewModel(SavedStateHandle())
 

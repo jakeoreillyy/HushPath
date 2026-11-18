@@ -13,20 +13,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +60,8 @@ fun RouteCompareScreen(
         RouteCompareContent(
             destination = choices.destination,
             comparison = success.comparison,
+            selectedRoute = choices.route,
+            onSelectRoute = viewModel::selectRoute,
             onStartWalk = onStartWalk
         )
     }
@@ -59,6 +71,8 @@ fun RouteCompareScreen(
 private fun RouteCompareContent(
     destination: String?,
     comparison: RouteComparison,
+    selectedRoute: RouteType,
+    onSelectRoute: (RouteType) -> Unit,
     onStartWalk: () -> Unit
 ) {
     Column(
@@ -91,13 +105,17 @@ private fun RouteCompareContent(
         RouteMap(quiet = comparison.quiet, shortest = comparison.shortest)
 
         Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
+            modifier = Modifier
+                .height(IntrinsicSize.Min)
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             RouteCard(
                 label = stringResource(R.string.route_compare_quiet_label),
                 route = comparison.quiet,
                 recommended = true,
+                selected = selectedRoute == RouteType.QUIET,
+                onSelect = { onSelectRoute(RouteType.QUIET) },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -106,6 +124,8 @@ private fun RouteCompareContent(
                 label = stringResource(R.string.route_compare_shortest_label),
                 route = comparison.shortest,
                 recommended = false,
+                selected = selectedRoute == RouteType.SHORTEST,
+                onSelect = { onSelectRoute(RouteType.SHORTEST) },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -157,6 +177,8 @@ private fun RouteCard(
     label: String,
     route: RouteResult,
     recommended: Boolean,
+    selected: Boolean,
+    onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val description = stringResource(
@@ -173,18 +195,20 @@ private fun RouteCard(
         description
     }
 
-    // The recommended card is marked by a thicker border and a tag as well as its colour.
+    // The selected card is marked by a thicker border and a tick as well as its colour.
     Card(
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = cardDescription },
+        modifier = modifier
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .semantics { contentDescription = cardDescription },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (recommended) {
+            containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.surface
             }
         ),
-        border = if (recommended) {
+        border = if (selected) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else {
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -201,7 +225,20 @@ private fun RouteCard(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            Text(text = label, style = MaterialTheme.typography.titleSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selected) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_check),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(text = label, style = MaterialTheme.typography.titleSmall)
+            }
             Text(
                 text = stringResource(R.string.score_format, route.score),
                 style = MaterialTheme.typography.headlineSmall,
@@ -262,10 +299,14 @@ private fun freshnessText(freshness: DataFreshness): String {
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun RouteCompareScreenPreview() {
+    var selectedRoute by remember { mutableStateOf(RouteType.QUIET) }
+
     HushPathTheme {
         RouteCompareContent(
             destination = "Trinity College",
             comparison = SampleRouteComparison,
+            selectedRoute = selectedRoute,
+            onSelectRoute = { selectedRoute = it },
             onStartWalk = {}
         )
     }

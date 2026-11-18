@@ -84,6 +84,7 @@
     <string name="route_compare_quiet_label">Quiet route</string>
     <string name="route_compare_shortest_label">Shortest route</string>
     <string name="route_compare_recommended">Recommended</string>
+    <string name="route_compare_selected">Selected</string>
     <string name="route_compare_distance">%1$.1f km</string>
     <string name="route_compare_card_description">%1$s, score %2$d, %3$d minutes, %4$.1f kilometres</string>
     <string name="route_compare_difference">%1$+d min, %2$+.1f km for a quieter walk</string>

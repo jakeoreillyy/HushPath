@@ -2,6 +2,8 @@ package ie.hushpath.app.ui
 
 import kotlin.math.roundToInt
 
+enum class RouteType { QUIET, SHORTEST }
+
 data class RoutePoint(val lat: Double, val lng: Double)
 
 sealed interface RouteReason {

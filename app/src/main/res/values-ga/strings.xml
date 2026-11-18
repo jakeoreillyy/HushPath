@@ -83,6 +83,7 @@
     <string name="route_compare_quiet_label">Bealach ciúin</string>
     <string name="route_compare_shortest_label">An bealach is giorra</string>
     <string name="route_compare_recommended">Molta</string>
+    <string name="route_compare_selected">Roghnaithe</string>
     <string name="route_compare_distance">%1$.1f km</string>
     <string name="route_compare_card_description">%1$s, scór %2$d, %3$d nóiméad, %4$.1f ciliméadar</string>
     <string name="route_compare_difference">%1$+d nóim, %2$+.1f km le haghaidh siúlóid níos ciúine</string>
