@@ -51,6 +51,11 @@ class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel(
     )
     val uiState: StateFlow<PlanUiState> = _uiState.asStateFlow()
 
+    private val _compareState = MutableStateFlow<RouteCompareUiState>(
+        RouteCompareUiState.Success(SampleRouteComparison)
+    )
+    val compareState: StateFlow<RouteCompareUiState> = _compareState.asStateFlow()
+
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
 
     fun chooseDestination(name: String) = updateChoices { it.copy(destination = name) }

@@ -27,6 +27,14 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun compareDifferenceIsRounded() {
+        val comparison = SampleRouteComparison
+
+        assertEquals(3, comparison.extraMinutes)
+        assertEquals(0.2f, comparison.extraKm)
+    }
+
+    @Test
     fun chooseAndClearDestination() {
         val viewModel = PlanViewModel(SavedStateHandle())
 
