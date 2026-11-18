@@ -1,16 +1,22 @@
 package ie.hushpath.app.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -19,9 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -36,92 +43,219 @@ fun RouteCompareScreen(
     onStartWalk: () -> Unit
 ) {
     val choices by viewModel.choices.collectAsStateWithLifecycle()
+    val compareState by viewModel.compareState.collectAsStateWithLifecycle()
 
-    RouteCompareContent(
-        destination = choices.destination,
-        estimate = SampleEstimate,
-        onStartWalk = onStartWalk
-    )
+    // Loading, Empty and Error get their own layouts in the next commit.
+    (compareState as? RouteCompareUiState.Success)?.let { success ->
+        RouteCompareContent(
+            destination = choices.destination,
+            comparison = success.comparison,
+            onStartWalk = onStartWalk
+        )
+    }
 }
 
 @Composable
 private fun RouteCompareContent(
     destination: String?,
-    estimate: RouteEstimate,
+    comparison: RouteComparison,
     onStartWalk: () -> Unit
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
+            .systemBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = stringResource(R.string.route_compare_title),
-                fontSize = 28.sp,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
+            Text(
+                text = if (destination != null) {
+                    stringResource(R.string.route_compare_destination, destination)
+                } else {
+                    stringResource(R.string.route_compare_no_destination)
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
+        RouteMap(quiet = comparison.quiet, shortest = comparison.shortest)
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        text = if (destination != null) {
-                            stringResource(R.string.route_compare_destination, destination)
-                        } else {
-                            stringResource(R.string.route_compare_no_destination)
-                        },
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.route_compare_quiet_summary,
-                            estimate.distanceKm,
-                            estimate.minutes,
-                            estimate.extraMinutes
-                        ),
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Button(
-                onClick = onStartWalk,
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            RouteCard(
+                label = stringResource(R.string.route_compare_quiet_label),
+                route = comparison.quiet,
+                recommended = true,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.start_walk_button),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            RouteCard(
+                label = stringResource(R.string.route_compare_shortest_label),
+                route = comparison.shortest,
+                recommended = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+
+        Text(
+            text = stringResource(
+                R.string.route_compare_difference,
+                comparison.extraMinutes,
+                comparison.extraKm
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        WhyThisRoute(reasons = comparison.quiet.reasons)
+
+        Text(
+            text = freshnessText(comparison.freshness),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Button(
+            onClick = onStartWalk,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text(
+                text = stringResource(R.string.start_walk_button),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
+}
+
+@Composable
+private fun RouteCard(
+    label: String,
+    route: RouteResult,
+    recommended: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val description = stringResource(
+        R.string.route_compare_card_description,
+        label,
+        route.score,
+        route.minutes,
+        route.distanceKm
+    )
+    // TalkBack reads only this description, so it must carry the Recommended tag too.
+    val cardDescription = if (recommended) {
+        "${stringResource(R.string.route_compare_recommended)}, $description"
+    } else {
+        description
+    }
+
+    // The recommended card is marked by a thicker border and a tag as well as its colour.
+    Card(
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = cardDescription },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (recommended) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        ),
+        border = if (recommended) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        }
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (recommended) {
+                Text(
+                    text = stringResource(R.string.route_compare_recommended),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Text(text = label, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = stringResource(R.string.score_format, route.score),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(R.string.home_estimate, route.minutes),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = stringResource(R.string.route_compare_distance, route.distanceKm),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun WhyThisRoute(reasons: List<RouteReason>) {
+    if (reasons.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.route_compare_why_title),
+            style = MaterialTheme.typography.titleMedium
+        )
+        reasons.forEach { reason ->
+            Text(
+                text = "• " + reasonText(reason),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+@Composable
+private fun reasonText(reason: RouteReason): String = when (reason) {
+    is RouteReason.AvoidsWorksZones -> stringResource(R.string.route_reason_avoids_works, reason.count)
+    is RouteReason.QuieterThanShortest -> stringResource(R.string.route_reason_quieter, reason.percent)
+    RouteReason.AwayFromMainRoads -> stringResource(R.string.route_reason_away_main_roads)
+}
+
+@Composable
+private fun freshnessText(freshness: DataFreshness): String {
+    val crowds = stringResource(R.string.route_compare_freshness_crowds, freshness.crowdsMeasuredMinutesAgo)
+    val works = stringResource(
+        if (freshness.worksEstimated) {
+            R.string.route_compare_freshness_works_estimated
+        } else {
+            R.string.route_compare_freshness_works_confirmed
+        }
+    )
+    return stringResource(R.string.route_compare_freshness, crowds, works)
 }
 
 @Preview(name = "Light", showBackground = true)
@@ -131,7 +265,7 @@ fun RouteCompareScreenPreview() {
     HushPathTheme {
         RouteCompareContent(
             destination = "Trinity College",
-            estimate = SampleEstimate,
+            comparison = SampleRouteComparison,
             onStartWalk = {}
         )
     }

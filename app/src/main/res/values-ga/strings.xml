@@ -79,14 +79,13 @@
     <string name="route_compare_title">Comparáid Bealaigh</string>
     <string name="route_compare_destination">Ceann scríbe: %1$s</string>
     <string name="route_compare_no_destination">Níor roghnaíodh ceann scríbe</string>
-    <string name="route_compare_quiet_summary">Bealach ciúin: %1$.1f km · %2$d nóim (%3$d nóim níos faide ná an bealach is giorra)</string>
     <string name="route_compare_back">Ar ais</string>
     <string name="route_compare_quiet_label">Bealach ciúin</string>
     <string name="route_compare_shortest_label">An bealach is giorra</string>
     <string name="route_compare_recommended">Molta</string>
     <string name="route_compare_distance">%1$.1f km</string>
     <string name="route_compare_card_description">%1$s, scór %2$d, %3$d nóiméad, %4$.1f ciliméadar</string>
-    <string name="route_compare_difference">+%1$d nóim, +%2$.1f km le haghaidh siúlóid níos ciúine</string>
+    <string name="route_compare_difference">%1$+d nóim, %2$+.1f km le haghaidh siúlóid níos ciúine</string>
     <string name="route_compare_map_description">Léarscáil samplach a thaispeánann an bealach ciúin agus an bealach is giorra</string>
     <string name="route_compare_legend_quiet">Ciúin (líne sholadach)</string>
     <string name="route_compare_legend_shortest">An bealach is giorra (líne bhriste)</string>
