@@ -78,4 +78,7 @@
     <string name="weather_chip_default">Rain 15:30</string>
     <string name="start_walk_button">Start Walk</string>
     <string name="route_compare_title">Route Comparison</string>
+    <string name="route_compare_destination">Destination: %1$s</string>
+    <string name="route_compare_no_destination">No destination chosen</string>
+    <string name="route_compare_quiet_summary">Quiet route: %1$.1f km · %2$d min (%3$d min longer than shortest)</string>
 </resources>
