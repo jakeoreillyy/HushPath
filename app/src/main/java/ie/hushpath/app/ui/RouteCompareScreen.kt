@@ -2,7 +2,6 @@ package ie.hushpath.app.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -24,8 +23,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,44 +53,90 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 @Composable
 fun RouteCompareScreen(
     viewModel: PlanViewModel,
+    onBack: () -> Unit,
     onStartWalk: () -> Unit
 ) {
     val choices by viewModel.choices.collectAsStateWithLifecycle()
     val compareState by viewModel.compareState.collectAsStateWithLifecycle()
 
-    // Loading, Empty and Error get their own layouts in the next commit.
-    (compareState as? RouteCompareUiState.Success)?.let { success ->
-        RouteCompareContent(
-            destination = choices.destination,
-            comparison = success.comparison,
-            selectedRoute = choices.route,
-            onSelectRoute = viewModel::selectRoute,
-            onStartWalk = onStartWalk
-        )
+    RouteCompareScreenContent(
+        destination = choices.destination,
+        state = compareState,
+        selectedRoute = choices.route,
+        onBack = onBack,
+        onSelectRoute = viewModel::selectRoute,
+        onRetry = viewModel::retryCompare,
+        onStartWalk = onStartWalk
+    )
+}
+
+@Composable
+private fun RouteCompareScreenContent(
+    destination: String?,
+    state: RouteCompareUiState,
+    selectedRoute: RouteType,
+    onBack: () -> Unit,
+    onSelectRoute: (RouteType) -> Unit,
+    onRetry: () -> Unit,
+    onStartWalk: () -> Unit
+) {
+    // Surface sets the content colour, so untinted icons and text stay visible in dark mode.
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(modifier = Modifier.systemBarsPadding()) {
+            RouteCompareTopBar(destination = destination, onBack = onBack)
+
+            when (state) {
+                is RouteCompareUiState.Success -> RouteCompareContent(
+                    comparison = state.comparison,
+                    selectedRoute = selectedRoute,
+                    onSelectRoute = onSelectRoute,
+                    onStartWalk = onStartWalk,
+                    modifier = Modifier.weight(1f)
+                )
+                RouteCompareUiState.Loading -> StateMessage(
+                    text = stringResource(R.string.route_compare_loading),
+                    modifier = Modifier.weight(1f),
+                    action = { CircularProgressIndicator() }
+                )
+                RouteCompareUiState.Empty -> StateMessage(
+                    text = stringResource(R.string.route_compare_empty),
+                    modifier = Modifier.weight(1f)
+                )
+                RouteCompareUiState.Error -> StateMessage(
+                    text = stringResource(R.string.route_compare_error),
+                    modifier = Modifier.weight(1f),
+                    action = {
+                        Button(onClick = onRetry) {
+                            Text(stringResource(R.string.route_compare_retry))
+                        }
+                    }
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun RouteCompareContent(
-    destination: String?,
-    comparison: RouteComparison,
-    selectedRoute: RouteType,
-    onSelectRoute: (RouteType) -> Unit,
-    onStartWalk: () -> Unit
-) {
-    Column(
+private fun RouteCompareTopBar(destination: String?, onBack: () -> Unit) {
+    Row(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconButton(onClick = onBack) {
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.route_compare_back)
+            )
+        }
+        Column {
             Text(
                 text = stringResource(R.string.route_compare_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -97,11 +146,50 @@ private fun RouteCompareContent(
                 } else {
                     stringResource(R.string.route_compare_no_destination)
                 },
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
 
+@Composable
+private fun StateMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        action?.invoke()
+    }
+}
+
+@Composable
+private fun RouteCompareContent(
+    comparison: RouteComparison,
+    selectedRoute: RouteType,
+    onSelectRoute: (RouteType) -> Unit,
+    onStartWalk: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         RouteMap(quiet = comparison.quiet, shortest = comparison.shortest)
 
         Row(
@@ -298,15 +386,35 @@ private fun freshnessText(freshness: DataFreshness): String {
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun RouteCompareScreenPreview() {
+fun RouteCompareScreenPreview() = StatePreview(RouteCompareUiState.Success(SampleRouteComparison))
+
+@Preview(name = "Loading - Light", showBackground = true)
+@Preview(name = "Loading - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RouteCompareLoadingPreview() = StatePreview(RouteCompareUiState.Loading)
+
+@Preview(name = "Empty - Light", showBackground = true)
+@Preview(name = "Empty - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RouteCompareEmptyPreview() = StatePreview(RouteCompareUiState.Empty)
+
+@Preview(name = "Error - Light", showBackground = true)
+@Preview(name = "Error - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RouteCompareErrorPreview() = StatePreview(RouteCompareUiState.Error)
+
+@Composable
+private fun StatePreview(state: RouteCompareUiState) {
     var selectedRoute by remember { mutableStateOf(RouteType.QUIET) }
 
     HushPathTheme {
-        RouteCompareContent(
+        RouteCompareScreenContent(
             destination = "Trinity College",
-            comparison = SampleRouteComparison,
+            state = state,
             selectedRoute = selectedRoute,
+            onBack = {},
             onSelectRoute = { selectedRoute = it },
+            onRetry = {},
             onStartWalk = {}
         )
     }

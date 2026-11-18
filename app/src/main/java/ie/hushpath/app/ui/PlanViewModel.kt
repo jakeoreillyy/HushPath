@@ -70,6 +70,11 @@ class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel(
         it.copy(sensoryOptions = options)
     }
 
+    // Fake data never fails, so this just restores the sample. Real routing will re-run the search.
+    fun retryCompare() {
+        _compareState.value = RouteCompareUiState.Success(SampleRouteComparison)
+    }
+
     fun selectRoute(route: RouteType) = updateChoices { it.copy(route = route) }
 
     private fun updateChoices(change: (TripChoices) -> TripChoices) {
