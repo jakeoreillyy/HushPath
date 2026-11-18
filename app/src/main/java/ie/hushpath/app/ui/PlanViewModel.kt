@@ -32,7 +32,8 @@ val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes
 data class TripChoices(
     val destination: String? = null,
     val detour: Float = DEFAULT_DETOUR,
-    val sensoryOptions: Set<SensoryOption> = emptySet()
+    val sensoryOptions: Set<SensoryOption> = emptySet(),
+    val route: RouteType = RouteType.QUIET
 ) : Serializable
 
 sealed interface PlanUiState {
@@ -51,6 +52,11 @@ class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel(
     )
     val uiState: StateFlow<PlanUiState> = _uiState.asStateFlow()
 
+    private val _compareState = MutableStateFlow<RouteCompareUiState>(
+        RouteCompareUiState.Success(SampleRouteComparison)
+    )
+    val compareState: StateFlow<RouteCompareUiState> = _compareState.asStateFlow()
+
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
 
     fun chooseDestination(name: String) = updateChoices { it.copy(destination = name) }
@@ -63,6 +69,13 @@ class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel(
         val options = if (selected) it.sensoryOptions + option else it.sensoryOptions - option
         it.copy(sensoryOptions = options)
     }
+
+    // Fake data never fails, so this just restores the sample. Real routing will re-run the search.
+    fun retryCompare() {
+        _compareState.value = RouteCompareUiState.Success(SampleRouteComparison)
+    }
+
+    fun selectRoute(route: RouteType) = updateChoices { it.copy(route = route) }
 
     private fun updateChoices(change: (TripChoices) -> TripChoices) {
         savedStateHandle[CHOICES_KEY] = change(choices.value)

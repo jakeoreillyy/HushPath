@@ -1,6 +1,7 @@
 package ie.hushpath.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -58,7 +59,9 @@ fun AppNavHost() {
         composable(Routes.ROUTE_COMPARE) {
             RouteCompareScreen(
                 viewModel = planViewModel,
-                onStartWalk = { navController.navigate(Routes.ACTIVE_WALK) }
+                // Ignores repeat taps while the screen is leaving, which would pop Home or open two walks.
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onStartWalk = dropUnlessResumed { navController.navigate(Routes.ACTIVE_WALK) }
             )
         }
         composable(Routes.ACTIVE_WALK) {
