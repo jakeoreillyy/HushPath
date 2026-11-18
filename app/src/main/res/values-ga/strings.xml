@@ -36,7 +36,6 @@
     <string name="home_find_quiet_route">Aimsigh bealach ciúin</string>
 
     <string name="walk_history_title">Stair na Siúlóidí</string>
-    <string name="empty_toggle_label">Folamh</string>
     <string name="no_walks_yet">Gan siúlóidí fós</string>
     <string name="this_week_label">An tseachtain seo</string>
     <string name="recent_walks_label">Siúlóidí a rinneadh le déanaí</string>
@@ -65,7 +64,16 @@
     <string name="dark_theme_option">Téama Dorcha</string>
     <string name="language_option">Teanga</string>
     <string name="saved_places_section">Áiteanna Sábháilte</string>
-    <string name="turn_instruction_default">Cas ar chlé go Sráid Wicklow, i gceann 40 m</string>
+    <string name="settings_error">Earráid agus socruithe á luchtú</string>
+    <string name="settings_empty">Níor aimsíodh aon socruithe</string>
+    <string name="theme_follow_system">Lean an Córas</string>
+    <string name="theme_light">Geal</string>
+    <string name="theme_dark">Dorcha</string>
+    <string name="language_english">Béarla</string>
+    <string name="language_irish">Gaeilge</string>
+    <string name="walk_next_instruction">🧭 An chéad treoir eile</string>
+    <string name="turn_instruction_left">Cas ar chlé go %1$s, i gceann %2$d m</string>
+    <string name="turn_instruction_rerouting">Ag athríomh an bhealaigh…</string>
     <string name="steps_card_label">Céimeanna</string>
     <string name="time_left_card_label">Am fágtha</string>
     <string name="reroute_button">Atreorú</string>
@@ -74,7 +82,7 @@
     <string name="confirm_stop_message">An bhfuil tú cinnte gur mian leat an siúlóid seo a stopadh?</string>
     <string name="confirm_stop_yes">Críochnaigh an Siúlóid</string>
     <string name="confirm_stop_no">Cealaigh</string>
-    <string name="weather_chip_default">Baisteach 15:30</string>
+    <string name="weather_rain_at">Baisteach %1$s</string>
     <string name="start_walk_button">Tosaigh an Siúlóid</string>
     <string name="route_compare_title">Comparáid Bealaigh</string>
     <string name="route_compare_destination">Ceann scríbe: %1$s</string>
