@@ -21,17 +21,16 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 
 data class WalkItem(val dayResId: Int, val routeResId: Int, val score: Int)
 
-@Composable
-fun HistoryScreen() {
-    var isEmptyState by remember { mutableStateOf(false) }
+sealed interface HistoryUiState {
+    data object Empty : HistoryUiState
+    data class Success(
+        val weeklyScores: List<Pair<Int, Int>>,
+        val walks: List<WalkItem>
+    ) : HistoryUiState
+}
 
-    val sampleWalks = listOf(
-        WalkItem(R.string.day_mon, R.string.route_home_to_work, 84),
-        WalkItem(R.string.day_sat, R.string.route_park_loop, 91),
-        WalkItem(R.string.day_wed, R.string.route_college_to_library, 78)
-    )
-
-    val weeklyScores = listOf(
+private val SampleHistory = HistoryUiState.Success(
+    weeklyScores = listOf(
         Pair(R.string.day_mon, 80),
         Pair(R.string.day_tue, 65),
         Pair(R.string.day_wed, 90),
@@ -39,8 +38,16 @@ fun HistoryScreen() {
         Pair(R.string.day_fri, 85),
         Pair(R.string.day_sat, 95),
         Pair(R.string.day_sun, 70)
+    ),
+    walks = listOf(
+        WalkItem(R.string.day_mon, R.string.route_home_to_work, 84),
+        WalkItem(R.string.day_sat, R.string.route_park_loop, 91),
+        WalkItem(R.string.day_wed, R.string.route_college_to_library, 78)
     )
+)
 
+@Composable
+fun HistoryScreen(state: HistoryUiState = SampleHistory) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -48,41 +55,21 @@ fun HistoryScreen() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // Keeps the title and list clear of the system bars and any display cutout.
+                .safeDrawingPadding()
                 .padding(24.dp)
         ) {
-            // Header & Empty State Toggle for Demo
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.walk_history_title),
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                // Toggle for demo purposes
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.empty_toggle_label),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Switch(
-                        checked = !isEmptyState,
-                        onCheckedChange = { isEmptyState = !it },
-                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.walk_history_title),
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (isEmptyState) {
-                // Empty State
-                Box(
+            when (state) {
+                HistoryUiState.Empty -> Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f),
@@ -95,8 +82,8 @@ fun HistoryScreen() {
                         fontWeight = FontWeight.Medium
                     )
                 }
-            } else {
-                LazyColumn(
+
+                is HistoryUiState.Success -> LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -121,32 +108,38 @@ fun HistoryScreen() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(120.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.Bottom
                                 ) {
-                                    weeklyScores.forEach { (dayResId, score) ->
+                                    state.weeklyScores.forEach { (dayResId, score) ->
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Bottom,
-                                            modifier = Modifier.fillMaxHeight()
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
                                         ) {
                                             Text(
                                                 text = "$score",
-                                                fontSize = 10.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
-                                            Spacer(modifier = Modifier.height(4.dp))
+                                            // Bar track: takes the remaining height, bar grows from the bottom
                                             Box(
                                                 modifier = Modifier
-                                                    .width(20.dp)
-                                                    .height((score * 0.9).dp)
-                                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                                    .background(MaterialTheme.colorScheme.primary)
-                                            )
-                                            Spacer(modifier = Modifier.height(6.dp))
+                                                    .weight(1f)
+                                                    .fillMaxWidth(),
+                                                contentAlignment = Alignment.BottomCenter
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(20.dp)
+                                                        .fillMaxHeight(score / 100f)
+                                                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
+                                            }
                                             Text(
                                                 text = stringResource(dayResId),
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 fontWeight = FontWeight.Medium
                                             )
@@ -169,7 +162,7 @@ fun HistoryScreen() {
                     }
 
                     // Recent walks items
-                    items(sampleWalks) { walk ->
+                    items(state.walks) { walk ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
@@ -220,8 +213,16 @@ fun HistoryScreen() {
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun HistoryScreenPreview() {
+fun HistoryScreenPreview() = HistoryStatePreview(SampleHistory)
+
+@Preview(name = "Empty - Light", showBackground = true)
+@Preview(name = "Empty - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun HistoryScreenEmptyPreview() = HistoryStatePreview(HistoryUiState.Empty)
+
+@Composable
+private fun HistoryStatePreview(state: HistoryUiState) {
     HushPathTheme {
-        HistoryScreen()
+        HistoryScreen(state)
     }
 }

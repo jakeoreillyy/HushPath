@@ -37,7 +37,6 @@
     <string name="home_find_quiet_route">Find quiet route</string>
 
     <string name="walk_history_title">Walk History</string>
-    <string name="empty_toggle_label">Empty</string>
     <string name="no_walks_yet">No walks yet</string>
     <string name="this_week_label">This week</string>
     <string name="recent_walks_label">Recent walks</string>
@@ -66,7 +65,16 @@
     <string name="dark_theme_option">Dark Theme</string>
     <string name="language_option">Language</string>
     <string name="saved_places_section">Saved Places</string>
-    <string name="turn_instruction_default">Turn left onto Wicklow St, in 40 m</string>
+    <string name="settings_error">Error loading settings</string>
+    <string name="settings_empty">No settings found</string>
+    <string name="theme_follow_system">Follow System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="language_english">English</string>
+    <string name="language_irish">Irish</string>
+    <string name="walk_next_instruction">🧭 Next Instruction</string>
+    <string name="turn_instruction_left">Turn left onto %1$s, in %2$d m</string>
+    <string name="turn_instruction_rerouting">Recalculating route…</string>
     <string name="steps_card_label">Steps</string>
     <string name="time_left_card_label">Time left</string>
     <string name="reroute_button">Reroute</string>
@@ -75,7 +83,7 @@
     <string name="confirm_stop_message">Are you sure you want to end this walk?</string>
     <string name="confirm_stop_yes">End Walk</string>
     <string name="confirm_stop_no">Cancel</string>
-    <string name="weather_chip_default">Rain 15:30</string>
+    <string name="weather_rain_at">Rain %1$s</string>
     <string name="start_walk_button">Start Walk</string>
     <string name="route_compare_title">Route Comparison</string>
     <string name="route_compare_destination">Destination: %1$s</string>

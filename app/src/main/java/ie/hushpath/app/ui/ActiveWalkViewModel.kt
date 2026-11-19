@@ -6,13 +6,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+// The state holds data only. The screen turns it into text with string resources
+// so every label follows the app language.
+sealed interface WalkInstruction {
+    data class TurnLeft(val streetName: String, val distanceMetres: Int) : WalkInstruction
+    data object Rerouting : WalkInstruction
+}
+
+enum class WeatherCondition { RAIN }
+
+// atMillis is when the condition is expected, in epoch milliseconds. The screen formats it
+// with the app language and the phone's 12/24-hour setting.
+data class WalkWeather(val condition: WeatherCondition, val atMillis: Long)
+
 sealed interface ActiveWalkUiState {
     data object Loading : ActiveWalkUiState
     data class Active(
-        val turnInstruction: String = "Turn left onto Wicklow St, in 40 m",
-        val stepCount: String = "1,240",
-        val timeLeft: String = "6 min",
-        val weather: String = "Rain 15:30",
+        val instruction: WalkInstruction = WalkInstruction.TurnLeft("Wicklow St", 40),
+        val stepCount: Int = 1240,
+        val minutesLeft: Int = 6,
+        // Sample forecast: rain in 30 minutes.
+        val weather: WalkWeather = WalkWeather(WeatherCondition.RAIN, System.currentTimeMillis() + 30 * 60_000L),
         val destinationName: String = "Grand Canal Dock"
     ) : ActiveWalkUiState
 }
@@ -36,7 +50,7 @@ class ActiveWalkViewModel(
     fun triggerReroute() {
         val current = _uiState.value
         if (current is ActiveWalkUiState.Active) {
-            _uiState.value = current.copy(turnInstruction = "Recalculating route... Head north")
+            _uiState.value = current.copy(instruction = WalkInstruction.Rerouting)
         }
     }
 }

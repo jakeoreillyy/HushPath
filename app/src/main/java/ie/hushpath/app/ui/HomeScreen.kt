@@ -61,7 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -129,7 +129,7 @@ private fun HomeContent(
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     var panelHeight by remember { mutableStateOf(0.dp) }
 
     var query by rememberSaveable { mutableStateOf("") }
