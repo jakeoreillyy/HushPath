@@ -3,6 +3,8 @@ package ie.hushpath.app.ui.settings
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -10,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -158,12 +161,28 @@ fun SettingsScreen(
                                     Text(stringResource(state.darkThemeOption.labelRes()), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(stringResource(R.string.language_option), fontSize = 14.sp)
-                                    Text(stringResource(state.language.labelRes()), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.language_option), fontSize = 14.sp)
+                                val shown = LocalConfiguration.current.locales[0].language
+                                val selected = AppLanguage.entries.firstOrNull { it.tag == shown } ?: AppLanguage.ENGLISH
+                                Column(modifier = Modifier.selectableGroup()) {
+                                    AppLanguage.entries.forEach { option ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .selectable(
+                                                    selected = option == selected,
+                                                    role = Role.RadioButton,
+                                                    onClick = { if (option != selected) viewModel.setLanguage(option) }
+                                                ),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RadioButton(selected = option == selected, onClick = null)
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Text(stringResource(option.labelRes()), fontSize = 14.sp)
+                                        }
+                                    }
                                 }
                             }
                         }

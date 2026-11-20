@@ -66,8 +66,6 @@
     <string name="theme_follow_system">Lean an córas</string>
     <string name="theme_light">Geal</string>
     <string name="theme_dark">Dorcha</string>
-    <string name="language_english">Béarla</string>
-    <string name="language_irish">Gaeilge</string>
     <string name="walk_next_instruction">🧭 An chéad treoir eile</string>
     <string name="turn_instruction_left">Cas ar chlé go %1$s, i gceann %2$d m</string>
     <string name="turn_instruction_rerouting">Ag athríomh an bhealaigh…</string>
