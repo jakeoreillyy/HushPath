@@ -43,11 +43,6 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_error))
                 }
             }
-            is SettingsUiState.Empty -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.settings_empty))
-                }
-            }
             is SettingsUiState.Success -> {
                 LazyColumn(
                     modifier = Modifier
