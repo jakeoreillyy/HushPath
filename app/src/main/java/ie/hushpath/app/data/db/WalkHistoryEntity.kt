@@ -1,0 +1,17 @@
+package ie.hushpath.app.data.db
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "walk_history")
+data class WalkHistoryEntity(
+    @PrimaryKey(autoGenerate = true)
+    val walkId: Long = 0,
+    val userId: String,
+    val startLocation: String,
+    val destination: String,
+    val distanceKm: Float,
+    val durationMinutes: Int,
+    val sensoryTags: String,
+    val timestamp: Long
+)
