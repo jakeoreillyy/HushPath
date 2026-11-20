@@ -1,6 +1,7 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.settings
 
 import androidx.lifecycle.ViewModel
+import ie.hushpath.app.ui.plan.SavedPlace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

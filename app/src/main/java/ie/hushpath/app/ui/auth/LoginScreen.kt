@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.auth
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
