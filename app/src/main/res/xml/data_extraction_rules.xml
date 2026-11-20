@@ -1,19 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Backup and device-transfer rules for Android 12 and newer.
+   Account credentials and session tokens must never leave the device, so the
+   auth stores are excluded from both. Everything else (settings, walk history) is kept.
+   The file names below are the ones the auth code is expected to use; keep them in step.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="auth.xml" />
+        <exclude domain="file" path="datastore/auth.preferences_pb" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="auth.xml" />
+        <exclude domain="file" path="datastore/auth.preferences_pb" />
     </device-transfer>
-    -->
 </data-extraction-rules>

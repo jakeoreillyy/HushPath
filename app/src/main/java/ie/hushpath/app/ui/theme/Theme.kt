@@ -5,30 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
-
-/** Colours Material 3 has no slot for. Read with [HushPathTheme.extraColors]. */
-@Immutable
-data class HushPathExtraColors(
-    val warning: Color,
-    val onWarning: Color
-)
-
-private val LightExtraColors = HushPathExtraColors(
-    warning = LightWarning,
-    onWarning = LightOnWarning
-)
-
-private val DarkExtraColors = HushPathExtraColors(
-    warning = DarkWarning,
-    onWarning = DarkOnWarning
-)
-
-private val LocalExtraColors = staticCompositionLocalOf { LightExtraColors }
 
 private val LightColorScheme = lightColorScheme(
     primary = LightPrimary,
@@ -112,20 +88,10 @@ fun HushPathTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val extraColors = if (darkTheme) DarkExtraColors else LightExtraColors
 
-    CompositionLocalProvider(LocalExtraColors provides extraColors) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = Typography,
-            content = content
-        )
-    }
-}
-
-object HushPathTheme {
-    val extraColors: HushPathExtraColors
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalExtraColors.current
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography,
+        content = content
+    )
 }
