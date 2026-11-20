@@ -43,11 +43,6 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_error))
                 }
             }
-            is SettingsUiState.Empty -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.settings_empty))
-                }
-            }
             is SettingsUiState.Success -> {
                 LazyColumn(
                     modifier = Modifier
@@ -95,7 +90,7 @@ fun SettingsScreen(
                                     val signedIn = state.userEmail != null
                                     TextButton(onClick = if (signedIn) onLogOut else onSignIn) {
                                         Text(
-                                            text = stringResource(if (signedIn) R.string.log_out else R.string.sign_in),
+                                            text = stringResource(if (signedIn) R.string.logout else R.string.login),
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold
                                         )

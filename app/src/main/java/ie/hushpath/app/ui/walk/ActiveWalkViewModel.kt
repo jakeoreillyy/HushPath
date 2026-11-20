@@ -1,6 +1,5 @@
 package ie.hushpath.app.ui.walk
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,9 +30,7 @@ sealed interface ActiveWalkUiState {
     ) : ActiveWalkUiState
 }
 
-class ActiveWalkViewModel(
-    private val savedStateHandle: SavedStateHandle
-) : ViewModel() {
+class ActiveWalkViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow<ActiveWalkUiState>(ActiveWalkUiState.Active())
     val uiState: StateFlow<ActiveWalkUiState> = _uiState.asStateFlow()

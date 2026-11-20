@@ -1,6 +1,10 @@
 package ie.hushpath.app.ui.plan
 
+import com.google.android.gms.maps.model.LatLng
 import kotlin.math.roundToInt
+
+/** Default map centre, shared by the home and active-walk maps. */
+val DublinCityCentre = LatLng(53.3498, -6.2603)
 
 enum class RouteType { QUIET, SHORTEST }
 

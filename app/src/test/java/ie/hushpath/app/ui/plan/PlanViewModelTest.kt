@@ -45,6 +45,18 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun chooseDestinationResetsRouteToDefault() {
+        val viewModel = PlanViewModel(SavedStateHandle())
+        viewModel.chooseDestination("Trinity College")
+        viewModel.selectRoute(RouteType.SHORTEST)
+
+        viewModel.chooseDestination("Work")
+
+        assertEquals("Work", viewModel.choices.value.destination)
+        assertEquals(RouteType.QUIET, viewModel.choices.value.route)
+    }
+
+    @Test
     fun chooseAndClearDestination() {
         val viewModel = PlanViewModel(SavedStateHandle())
 
