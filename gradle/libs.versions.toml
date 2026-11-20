@@ -9,12 +9,11 @@ activityCompose = "1.13.0"
 kotlin = "2.4.21"
 composeBom = "2026.09.00"
 navigationCompose = "2.10.2"
-mapsCompose = "8.3.1" # 8.4.0+ needs Kotlin 2.4; this project is on Kotlin 2.2
+mapsCompose = "9.0.1" # 8.4.0+ needs Kotlin 2.4, so upgrade the two together
 room = "2.8.5"
-ksp = "2.2.10-2.0.2"
+ksp = "2.3.4"
 robolectric = "4.14.1"
 testCore = "1.6.1"
-mapsCompose = "9.0.1" # 8.4.0+ needs Kotlin 2.4, so upgrade the two together
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -46,4 +45,3 @@ androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref =
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-
