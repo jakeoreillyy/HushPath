@@ -67,8 +67,9 @@
     <string name="theme_follow_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="language_english">English</string>
-    <string name="language_irish">Irish</string>
+    <!-- Each language is named in its own language, so it can be found whichever one the app is in. -->
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_irish" translatable="false">Gaeilge</string>
     <string name="walk_next_instruction">🧭 Next instruction</string>
     <string name="turn_instruction_left">Turn left onto %1$s, in %2$d m</string>
     <string name="turn_instruction_rerouting">Recalculating route…</string>

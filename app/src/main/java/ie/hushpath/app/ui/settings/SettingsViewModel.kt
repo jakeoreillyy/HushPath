@@ -1,5 +1,7 @@
 package ie.hushpath.app.ui.settings
 
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import ie.hushpath.app.ui.plan.SavedPlace
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 // The state holds data only. The screen turns these into text with string resources.
 enum class ThemeOption { FOLLOW_SYSTEM, LIGHT, DARK }
 
-enum class AppLanguage { ENGLISH, IRISH }
+enum class AppLanguage(val tag: String) { ENGLISH("en"), IRISH("ga") }
 
 // Sealed UI state representing different states of the settings screen
 sealed interface SettingsUiState {
@@ -19,7 +21,6 @@ sealed interface SettingsUiState {
         val preferLitStreets: Boolean,
         val preferParks: Boolean,
         val darkThemeOption: ThemeOption,
-        val language: AppLanguage,
         val savedPlaces: List<SavedPlace>,
         val userEmail: String?
     ) : SettingsUiState
@@ -33,12 +34,15 @@ class SettingsViewModel : ViewModel() {
             preferLitStreets = true,
             preferParks = false,
             darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
-            language = AppLanguage.ENGLISH,
             savedPlaces = listOf(SavedPlace.HOME, SavedPlace.WORK, SavedPlace.CAFE),
             userEmail = null // Default as Guest
         )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    // AppCompat saves the language choice and applies it to the app.
+    fun setLanguage(language: AppLanguage) =
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
 
     // Toggle sensory preferences
     fun toggleAvoidSteps(value: Boolean) {
