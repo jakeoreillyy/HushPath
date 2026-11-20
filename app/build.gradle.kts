@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     testImplementation(libs.junit)
+    androidTestImplementation(libs.room.testing)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.maps.compose)
     implementation(libs.room.runtime)
