@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.plan
 
 import kotlin.math.roundToInt
 

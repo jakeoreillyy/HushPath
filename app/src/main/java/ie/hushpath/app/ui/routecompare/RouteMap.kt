@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.routecompare
 
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
@@ -45,6 +45,8 @@ import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.plan.RouteResult
+import ie.hushpath.app.ui.plan.SampleRouteComparison
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 private val MapHeight = 220.dp

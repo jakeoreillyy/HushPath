@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.walk
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel

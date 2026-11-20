@@ -7,14 +7,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import ie.hushpath.app.ui.ActiveWalkScreen
-import ie.hushpath.app.ui.CreateAccountScreen
-import ie.hushpath.app.ui.HistoryScreen
-import ie.hushpath.app.ui.HomeScreen
-import ie.hushpath.app.ui.LoginScreen
-import ie.hushpath.app.ui.PlanViewModel
-import ie.hushpath.app.ui.RouteCompareScreen
-import ie.hushpath.app.ui.SettingsScreen
+import ie.hushpath.app.ui.auth.CreateAccountScreen
+import ie.hushpath.app.ui.auth.LoginScreen
+import ie.hushpath.app.ui.history.HistoryScreen
+import ie.hushpath.app.ui.home.HomeScreen
+import ie.hushpath.app.ui.plan.PlanViewModel
+import ie.hushpath.app.ui.routecompare.RouteCompareScreen
+import ie.hushpath.app.ui.settings.SettingsScreen
+import ie.hushpath.app.ui.walk.ActiveWalkScreen
 
 object Routes {
     const val LOGIN = "login"
