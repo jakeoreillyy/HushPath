@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
@@ -31,7 +30,6 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 import java.text.NumberFormat
 import java.util.Date
 
-private val DublinCityCentre = LatLng(53.3498, -6.2603)
 private const val WALK_MAP_ZOOM = 15f
 
 @Composable

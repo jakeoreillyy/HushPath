@@ -77,14 +77,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
-private val DublinCityCentre = LatLng(53.3498, -6.2603)
 private const val CITY_ZOOM = 14f
 
 // The slider goes from the shortest route (1x) to twice its length (2x) in steps of 0.1.
