@@ -59,7 +59,10 @@ class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel(
 
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
 
-    fun chooseDestination(name: String) = updateChoices { it.copy(destination = name) }
+    // A new trip starts from the default route, so last trip's choice doesn't carry over.
+    fun chooseDestination(name: String) = updateChoices {
+        it.copy(destination = name, route = TripChoices().route)
+    }
 
     fun clearDestination() = updateChoices { it.copy(destination = null) }
 
