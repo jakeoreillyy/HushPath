@@ -24,7 +24,6 @@ sealed interface SettingsUiState {
         val userEmail: String?
     ) : SettingsUiState
     object Error : SettingsUiState
-    object Empty : SettingsUiState
 }
 
 class SettingsViewModel : ViewModel() {

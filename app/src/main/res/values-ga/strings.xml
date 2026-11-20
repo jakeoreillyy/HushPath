@@ -45,8 +45,8 @@
     <string name="day_fri">Aoine</string>
     <string name="day_sat">Sath</string>
     <string name="day_sun">Domh</string>
-    <string name="route_home_to_work">Baile go Obair</string>
-    <string name="route_park_loop">Timpeallán an Pháirc</string>
+    <string name="route_home_to_work">Baile go hObair</string>
+    <string name="route_park_loop">Timpeallán na Páirce</string>
     <string name="route_college_to_library">Coláiste go Leabharlann</string>
     <string name="score_format">Scór %d</string>
 
@@ -63,7 +63,6 @@
     <string name="language_option">Teanga</string>
     <string name="saved_places_section">Áiteanna sábháilte</string>
     <string name="settings_error">Earráid agus socruithe á luchtú</string>
-    <string name="settings_empty">Níor aimsíodh aon socruithe</string>
     <string name="theme_follow_system">Lean an córas</string>
     <string name="theme_light">Geal</string>
     <string name="theme_dark">Dorcha</string>
@@ -77,7 +76,7 @@
     <string name="reroute_button">Atreorú</string>
     <string name="stop_walk_button">Stop siúlóid</string>
     <string name="confirm_stop_title">Stop siúlóid?</string>
-    <string name="confirm_stop_message">An bhfuil tú cinnte gur mian leat an siúlóid seo a stopadh?</string>
+    <string name="confirm_stop_message">An bhfuil tú cinnte gur mian leat an tsiúlóid seo a stopadh?</string>
     <string name="confirm_stop_yes">Críochnaigh an tsiúlóid</string>
     <string name="confirm_stop_no">Cealaigh</string>
     <string name="weather_rain_at">Baisteach %1$s</string>

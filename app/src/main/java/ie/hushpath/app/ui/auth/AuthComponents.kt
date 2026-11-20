@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,13 +38,6 @@ fun AuthHeader(spaceBelow: Dp) {
 }
 
 @Composable
-private fun authTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-    focusedLabelColor = MaterialTheme.colorScheme.primary
-)
-
-@Composable
 fun AuthTextField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -57,7 +49,6 @@ fun AuthTextField(
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = authTextFieldColors(),
         singleLine = true
     )
 }
@@ -86,7 +77,6 @@ fun PasswordField(
                 )
             }
         },
-        colors = authTextFieldColors(),
         singleLine = true
     )
 }
