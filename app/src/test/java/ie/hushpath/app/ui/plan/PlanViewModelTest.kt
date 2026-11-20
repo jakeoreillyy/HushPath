@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.plan
 
 import androidx.lifecycle.SavedStateHandle
 import java.io.ByteArrayInputStream

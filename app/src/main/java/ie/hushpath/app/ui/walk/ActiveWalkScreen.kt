@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.walk
 
 import android.content.res.Configuration
 import android.text.format.DateFormat
@@ -27,6 +27,7 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.theme.HushPathTheme
 import java.text.NumberFormat
 import java.util.Date

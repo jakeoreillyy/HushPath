@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.home
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
@@ -82,6 +82,14 @@ import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.plan.DEFAULT_DETOUR
+import ie.hushpath.app.ui.plan.PlanUiState
+import ie.hushpath.app.ui.plan.PlanViewModel
+import ie.hushpath.app.ui.plan.RouteEstimate
+import ie.hushpath.app.ui.plan.SampleEstimate
+import ie.hushpath.app.ui.plan.SavedPlace
+import ie.hushpath.app.ui.plan.SensoryOption
+import ie.hushpath.app.ui.plan.TripChoices
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 private val DublinCityCentre = LatLng(53.3498, -6.2603)
