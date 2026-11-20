@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.auth
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth

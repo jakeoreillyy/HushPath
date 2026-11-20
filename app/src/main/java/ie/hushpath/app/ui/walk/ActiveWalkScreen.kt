@@ -26,6 +26,7 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.theme.HushPathTheme
 import java.text.NumberFormat
