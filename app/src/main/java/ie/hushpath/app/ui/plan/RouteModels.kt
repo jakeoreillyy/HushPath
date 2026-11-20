@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.plan
 
 import com.google.android.gms.maps.model.LatLng
 import kotlin.math.roundToInt

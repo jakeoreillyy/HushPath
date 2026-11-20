@@ -1,7 +1,6 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.auth
 
 import android.content.res.Configuration
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,13 +19,16 @@ import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
-fun LoginScreen(
-    onNavigateToCreateAccount: () -> Unit,
+fun CreateAccountScreen(
+    onNavigateToLogin: () -> Unit,
     onContinueAsGuest: () -> Unit,
-    onLogin: () -> Unit
+    onCreateAccount: () -> Unit
 ) {
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
     // safeDrawingPadding keeps content above the keyboard; the Column scrolls when it doesn't fit.
@@ -44,7 +46,23 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            AuthHeader(spaceBelow = 48.dp)
+            AuthHeader(spaceBelow = 32.dp)
+
+            AuthTextField(
+                value = firstName,
+                onValueChange = { firstName = it },
+                label = stringResource(R.string.first_name_label)
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            AuthTextField(
+                value = lastName,
+                onValueChange = { lastName = it },
+                label = stringResource(R.string.last_name_label)
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             AuthTextField(
                 value = email,
@@ -62,11 +80,20 @@ fun LoginScreen(
                 onToggleShowPassword = { showPassword = !showPassword }
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PasswordField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it },
+                label = stringResource(R.string.confirm_password_label),
+                showPassword = showPassword,
+                onToggleShowPassword = { showPassword = !showPassword }
+            )
+
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Login Button
             Button(
-                onClick = onLogin,
+                onClick = onCreateAccount,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -77,44 +104,49 @@ fun LoginScreen(
                 )
             ) {
                 Text(
-                    text = stringResource(R.string.login),
+                    text = stringResource(R.string.create_account),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = onContinueAsGuest,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-            ) {
-                Text(
-                    text = stringResource(R.string.continue_as_guest),
-                    fontSize = 16.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Create account prompt
+            // Login prompt
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.dont_have_account),
+                    text = stringResource(R.string.already_have_account),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp
                 )
-                TextButton(onClick = onNavigateToCreateAccount) {
+                TextButton(onClick = onNavigateToLogin) {
                     Text(
-                        text = stringResource(R.string.create_account),
+                        text = stringResource(R.string.login),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Guest prompt
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.look_around_prompt),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp
+                )
+                TextButton(onClick = onContinueAsGuest) {
+                    Text(
+                        text = stringResource(R.string.continue_as_guest),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
@@ -128,8 +160,8 @@ fun LoginScreen(
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun LoginScreenPreview() {
+fun CreateAccountScreenPreview() {
     HushPathTheme {
-        LoginScreen(onNavigateToCreateAccount = {}, onContinueAsGuest = {}, onLogin = {})
+        CreateAccountScreen(onNavigateToLogin = {}, onContinueAsGuest = {}, onCreateAccount = {})
     }
 }

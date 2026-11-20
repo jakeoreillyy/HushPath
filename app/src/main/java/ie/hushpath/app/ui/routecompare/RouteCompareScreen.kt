@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.routecompare
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
@@ -36,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +50,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.plan.DataFreshness
+import ie.hushpath.app.ui.plan.PlanViewModel
+import ie.hushpath.app.ui.plan.RouteCompareUiState
+import ie.hushpath.app.ui.plan.RouteComparison
+import ie.hushpath.app.ui.plan.RouteReason
+import ie.hushpath.app.ui.plan.RouteResult
+import ie.hushpath.app.ui.plan.RouteType
+import ie.hushpath.app.ui.plan.SampleRouteComparison
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
@@ -269,8 +279,10 @@ private fun RouteCard(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val description = stringResource(
-        R.string.route_compare_card_description,
+    val shape = RoundedCornerShape(16.dp)
+    val description = pluralStringResource(
+        R.plurals.route_compare_card_description,
+        route.minutes,
         label,
         route.score,
         route.minutes,
@@ -286,9 +298,10 @@ private fun RouteCard(
     // The selected card is marked by a thicker border and a tick as well as its colour.
     Card(
         modifier = modifier
+            .clip(shape)
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
             .semantics { contentDescription = cardDescription },
-        shape = RoundedCornerShape(16.dp),
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer

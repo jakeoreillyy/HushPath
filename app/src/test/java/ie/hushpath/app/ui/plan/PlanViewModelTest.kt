@@ -1,4 +1,4 @@
-package ie.hushpath.app.ui
+package ie.hushpath.app.ui.plan
 
 import androidx.lifecycle.SavedStateHandle
 import java.io.ByteArrayInputStream
@@ -42,6 +42,18 @@ class PlanViewModelTest {
         viewModel.selectRoute(RouteType.SHORTEST)
 
         assertEquals(RouteType.SHORTEST, viewModel.choices.value.route)
+    }
+
+    @Test
+    fun chooseDestinationResetsRouteToDefault() {
+        val viewModel = PlanViewModel(SavedStateHandle())
+        viewModel.chooseDestination("Trinity College")
+        viewModel.selectRoute(RouteType.SHORTEST)
+
+        viewModel.chooseDestination("Work")
+
+        assertEquals("Work", viewModel.choices.value.destination)
+        assertEquals(RouteType.QUIET, viewModel.choices.value.route)
     }
 
     @Test
