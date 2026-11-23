@@ -8,6 +8,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ie.hushpath.app.ui.auth.CreateAccountScreen
 import ie.hushpath.app.ui.auth.LoginScreen
+import ie.hushpath.app.ui.feed.FeedScreen
+import ie.hushpath.app.ui.friends.FriendsScreen
 import ie.hushpath.app.ui.history.HistoryScreen
 import ie.hushpath.app.ui.home.HomeScreen
 import ie.hushpath.app.ui.plan.PlanViewModel
@@ -23,6 +25,8 @@ object Routes {
     const val ACTIVE_WALK = "active_walk"
     const val HISTORY = "history"
     const val SETTINGS = "settings"
+    const val FRIENDS = "friends"
+    const val FEED = "feed"
 }
 
 @Composable
@@ -75,6 +79,12 @@ fun AppNavHost() {
         }
         composable(Routes.SETTINGS) {
             SettingsScreen()
+        }
+        composable(Routes.FRIENDS) {
+            FriendsScreen(onNavigateToLogin = { navController.navigate(Routes.LOGIN) })
+        }
+        composable(Routes.FEED) {
+            FeedScreen(onNavigateToLogin = { navController.navigate(Routes.LOGIN) })
         }
     }
 }
