@@ -1,0 +1,277 @@
+package ie.hushpath.app.ui.friends
+
+import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ie.hushpath.app.R
+import ie.hushpath.app.data.api.ClientFriendDto
+import ie.hushpath.app.ui.theme.HushPathTheme
+
+@Composable
+fun FriendsScreen(
+    state: FriendsUiState = SampleFriendsState,
+    onSendRequest: (String) -> Unit = {},
+    onAcceptRequest: (String) -> Unit = {},
+    onNavigateToLogin: () -> Unit = {}
+) {
+    var searchQuery by remember { mutableStateOf("") }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(24.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.friends_title),
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            when (state) {
+                is FriendsUiState.Guest -> GuestGuardCard(onNavigateToLogin = onNavigateToLogin)
+                is FriendsUiState.Loading -> Box(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+                is FriendsUiState.Empty -> Column(
+                    modifier = Modifier.fillMaxSize().weight(1f)
+                ) {
+                    AddFriendHeader(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        onSend = {
+                            if (searchQuery.isNotBlank()) {
+                                onSendRequest(searchQuery.trim())
+                                searchQuery = ""
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(32.dp))
+                    Box(
+                        modifier = Modifier.fillMaxSize().weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.no_friends_yet),
+                            fontSize = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                is FriendsUiState.Success -> LazyColumn(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        AddFriendHeader(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            onSend = {
+                                if (searchQuery.isNotBlank()) {
+                                    onSendRequest(searchQuery.trim())
+                                    searchQuery = ""
+                                }
+                            }
+                        )
+                    }
+
+                    if (state.pendingRequests.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.pending_requests_label),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        items(state.pendingRequests) { request ->
+                            PendingRequestCard(
+                                friend = request,
+                                onAccept = { onAcceptRequest(request.id) }
+                            )
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.my_friends_label),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    if (state.acceptedFriends.isEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.no_friends_yet),
+                                fontSize = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(state.acceptedFriends) { friend ->
+                            FriendCard(friend = friend)
+                        }
+                    }
+                }
+                is FriendsUiState.Error -> Box(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = state.message, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddFriendHeader(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSend: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text(stringResource(R.string.add_friend_placeholder)) },
+                singleLine = true
+            )
+            Button(onClick = onSend, shape = RoundedCornerShape(12.dp)) {
+                Text(stringResource(R.string.add_friend_button))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingRequestCard(friend: ClientFriendDto, onAccept: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(text = friend.username, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = friend.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Button(onClick = onAccept, shape = RoundedCornerShape(8.dp)) {
+                Text(stringResource(R.string.accept_button))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FriendCard(friend: ClientFriendDto) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = friend.username.take(1).uppercase(),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Column {
+                Text(text = friend.username, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = friend.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuestGuardCard(onNavigateToLogin: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.guest_community_guard),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(onClick = onNavigateToLogin, shape = RoundedCornerShape(12.dp)) {
+                Text(stringResource(R.string.sign_in_button))
+            }
+        }
+    }
+}
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun FriendsScreenPreview() {
+    HushPathTheme {
+        FriendsScreen()
+    }
+}
+
+@Preview(name = "Guest Guard", showBackground = true)
+@Composable
+fun FriendsScreenGuestPreview() {
+    HushPathTheme {
+        FriendsScreen(state = FriendsUiState.Guest)
+    }
+}
