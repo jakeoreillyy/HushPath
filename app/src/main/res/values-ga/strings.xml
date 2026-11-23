@@ -110,4 +110,18 @@
     <string name="route_compare_empty">Níor aimsíodh bealach</string>
     <string name="route_compare_error">Níorbh fhéidir bealaí a luchtú</string>
     <string name="route_compare_retry">Bain triail eile as</string>
+
+    <string name="friends_title">Cairde &amp; Iarratais</string>
+    <string name="no_friends_yet">Gan cairde curtha leis fós</string>
+    <string name="pending_requests_label">Iarratais ar feitheamh</string>
+    <string name="my_friends_label">Mo chairde</string>
+    <string name="add_friend_placeholder">Ríomhphost nó ainm úsáideora</string>
+    <string name="add_friend_button">Cuir cara leis</string>
+    <string name="accept_button">Glac leis</string>
+    <string name="guest_community_guard">Logáil isteach chun ceangal le cairde, bealaí a roinnt, agus gníomhaíocht an phobail a fheiceáil.</string>
+    <string name="sign_in_button">Logáil isteach</string>
+    <string name="feed_title">Gníomhaíocht Cairde</string>
+    <string name="no_feed_items">Gan gníomhaíocht cairde fós</string>
+    <string name="share_walk_button">Roinn siúlóid le cairde</string>
+    <string name="walk_shared_success">Siúlóid roinnte le cairde!</string>
 </resources>
