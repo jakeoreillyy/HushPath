@@ -192,7 +192,32 @@ fun ActiveWalkScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    var isShared by remember { mutableStateOf(false) }
+
+                    if (isShared) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.walk_shared_success),
+                                modifier = Modifier.padding(12.dp),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { isShared = true },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).padding(bottom = 8.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(stringResource(R.string.share_walk_button), fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     // Large Action Buttons for One-Handed Use
                     Row(
