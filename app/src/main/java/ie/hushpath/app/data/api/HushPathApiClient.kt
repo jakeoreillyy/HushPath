@@ -52,7 +52,12 @@ data class ClientSharedWalkDto(
 data class ClientApiResponse<T>(val success: Boolean, val data: T? = null, val error: String? = null)
 
 class HushPathApiClient(private val baseUrl: String = "http://10.0.2.2:8080") {
-    private var authToken: String? = null
+    var authToken: String? = null
+    var isGuest: Boolean = false
+
+    companion object {
+        val instance = HushPathApiClient()
+    }
 
     private val client = HttpClient(CIO) {
         install(ContentNegotiation) {
@@ -63,57 +68,79 @@ class HushPathApiClient(private val baseUrl: String = "http://10.0.2.2:8080") {
         }
     }
 
-    fun setAuthToken(token: String?) {
-        this.authToken = token
-    }
-
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        return client.post("$baseUrl/auth/register") {
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }.body()
+        val response = runCatching {
+            client.post("$baseUrl/auth/register") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }.body<ClientApiResponse<ClientAuthResponse>>()
+        }.getOrElse { ClientApiResponse(false, error = it.message) }
+
+        if (response.success && response.data != null) {
+            this.authToken = response.data.token
+            this.isGuest = false
+        }
+        return response
     }
 
     suspend fun login(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        return client.post("$baseUrl/auth/login") {
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }.body()
+        val response = runCatching {
+            client.post("$baseUrl/auth/login") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }.body<ClientApiResponse<ClientAuthResponse>>()
+        }.getOrElse { ClientApiResponse(false, error = it.message) }
+
+        if (response.success && response.data != null) {
+            this.authToken = response.data.token
+            this.isGuest = false
+        }
+        return response
     }
 
     suspend fun getFriends(): ClientApiResponse<List<ClientFriendDto>> {
-        return client.get("$baseUrl/friends") {
-            authToken?.let { bearerAuth(it) }
-        }.body()
+        return runCatching {
+            client.get("$baseUrl/friends") {
+                authToken?.let { bearerAuth(it) }
+            }.body<ClientApiResponse<List<ClientFriendDto>>>()
+        }.getOrElse { ClientApiResponse(false, error = it.message) }
     }
 
     suspend fun sendFriendRequest(target: String): ClientApiResponse<Unit> {
-        return client.post("$baseUrl/friends/request") {
-            contentType(ContentType.Application.Json)
-            authToken?.let { bearerAuth(it) }
-            setBody(ClientFriendRequestDto(target))
-        }.body()
+        return runCatching {
+            client.post("$baseUrl/friends/request") {
+                contentType(ContentType.Application.Json)
+                authToken?.let { bearerAuth(it) }
+                setBody(ClientFriendRequestDto(target))
+            }.body<ClientApiResponse<Unit>>()
+        }.getOrElse { ClientApiResponse(false, error = it.message) }
     }
 
     suspend fun acceptFriendRequest(friendId: String): ClientApiResponse<Unit> {
-        return client.post("$baseUrl/friends/accept") {
-            contentType(ContentType.Application.Json)
-            authToken?.let { bearerAuth(it) }
-            setBody(ClientAcceptFriendDto(friendId))
-        }.body()
+        return runCatching {
+            client.post("$baseUrl/friends/accept") {
+                contentType(ContentType.Application.Json)
+                authToken?.let { bearerAuth(it) }
+                setBody(ClientAcceptFriendDto(friendId))
+            }.body<ClientApiResponse<Unit>>()
+        }.getOrElse { ClientApiResponse(false, error = it.message) }
     }
 
     suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<Unit> {
-        return client.post("$baseUrl/walks/share") {
-            contentType(ContentType.Application.Json)
-            authToken?.let { bearerAuth(it) }
-            setBody(request)
-        }.body()
+        return runCatching {
+            client.post("$baseUrl/walks/share") {
+                contentType(ContentType.Application.Json)
+                authToken?.let { bearerAuth(it) }
+                setBody(request)
+            }.body<ClientApiResponse<Unit>>()
+        }.getOrElse { ClientApiResponse(false, error = it.message) }
     }
 
     suspend fun getWalkFeed(): ClientApiResponse<List<ClientSharedWalkDto>> {
-        return client.get("$baseUrl/walks/feed") {
-            authToken?.let { bearerAuth(it) }
-        }.body()
+        return runCatching {
+            client.get("$baseUrl/walks/feed") {
+                authToken?.let { bearerAuth(it) }
+            }.body<ClientApiResponse<List<ClientSharedWalkDto>>>()
+        }.getOrElse { ClientApiResponse(false, error = it.message) }
     }
 }

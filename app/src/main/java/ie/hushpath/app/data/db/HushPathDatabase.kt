@@ -10,9 +10,11 @@ import androidx.room.RoomDatabase
         UserEntity::class,
         WalkHistoryEntity::class,
         SavedPlaceEntity::class,
-        UserPreferencesEntity::class
+        UserPreferencesEntity::class,
+        FriendEntity::class,
+        SharedWalkEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class HushPathDatabase : RoomDatabase() {
@@ -20,6 +22,7 @@ abstract class HushPathDatabase : RoomDatabase() {
     abstract fun walkHistoryDao(): WalkHistoryDao
     abstract fun savedPlaceDao(): SavedPlaceDao
     abstract fun userPreferencesDao(): UserPreferencesDao
+    abstract fun friendDao(): FriendDao
 
     companion object {
         @Volatile
@@ -31,7 +34,7 @@ abstract class HushPathDatabase : RoomDatabase() {
                     context.applicationContext,
                     HushPathDatabase::class.java,
                     "hushpath_database"
-                ).build()
+                ).fallbackToDestructiveMigration().build()
                 INSTANCE = instance
                 instance
             }
