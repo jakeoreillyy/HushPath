@@ -21,17 +21,21 @@ sealed interface FriendsUiState {
 }
 
 class FriendsViewModel(
-    private val apiClient: HushPathApiClient = HushPathApiClient(),
-    initialIsGuest: Boolean = false
+    private val apiClient: HushPathApiClient = HushPathApiClient.instance,
+    initialIsGuest: Boolean = HushPathApiClient.instance.isGuest
 ) : ViewModel() {
 
     private val _isGuest = MutableStateFlow(initialIsGuest)
     val isGuest: StateFlow<Boolean> = _isGuest.asStateFlow()
 
     private val _uiState = MutableStateFlow<FriendsUiState>(
-        if (initialIsGuest) FriendsUiState.Guest else SampleFriendsState
+        if (initialIsGuest) FriendsUiState.Guest else FriendsUiState.Loading
     )
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
+
+    init {
+        loadFriends()
+    }
 
     fun loadFriends() {
         if (_isGuest.value) {
@@ -54,12 +58,10 @@ class FriendsViewModel(
                         FriendsUiState.Success(accepted, pending)
                     }
                 } else {
-                    // Fallback to sample data for preview / local test if server offline
-                    _uiState.value = SampleFriendsState
+                    _uiState.value = FriendsUiState.Empty
                 }
-            } catch (e: Exception) {
-                // Fallback to sample data for seamless offline usage
-                _uiState.value = SampleFriendsState
+            } catch (_: Exception) {
+                _uiState.value = FriendsUiState.Empty
             }
         }
     }

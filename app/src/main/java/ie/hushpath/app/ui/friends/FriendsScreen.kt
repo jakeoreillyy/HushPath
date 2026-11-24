@@ -12,18 +12,38 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientFriendDto
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
 fun FriendsScreen(
+    viewModel: FriendsViewModel = viewModel(),
+    onNavigateToLogin: () -> Unit = {}
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.loadFriends()
+    }
+
+    FriendsContent(
+        state = state,
+        onSendRequest = viewModel::sendRequest,
+        onAcceptRequest = viewModel::acceptRequest,
+        onNavigateToLogin = onNavigateToLogin
+    )
+}
+
+@Composable
+fun FriendsContent(
     state: FriendsUiState = SampleFriendsState,
     onSendRequest: (String) -> Unit = {},
     onAcceptRequest: (String) -> Unit = {},
@@ -264,7 +284,7 @@ private fun GuestGuardCard(onNavigateToLogin: () -> Unit) {
 @Composable
 fun FriendsScreenPreview() {
     HushPathTheme {
-        FriendsScreen()
+        FriendsContent()
     }
 }
 
@@ -272,6 +292,6 @@ fun FriendsScreenPreview() {
 @Composable
 fun FriendsScreenGuestPreview() {
     HushPathTheme {
-        FriendsScreen(state = FriendsUiState.Guest)
+        FriendsContent(state = FriendsUiState.Guest)
     }
 }
