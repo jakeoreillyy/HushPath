@@ -1,20 +1,27 @@
 package ie.hushpath.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import ie.hushpath.app.data.repository.HushPathRepository
 import ie.hushpath.app.ui.auth.CreateAccountScreen
 import ie.hushpath.app.ui.auth.LoginScreen
 import ie.hushpath.app.ui.feed.FeedScreen
 import ie.hushpath.app.ui.friends.FriendsScreen
 import ie.hushpath.app.ui.history.HistoryScreen
+import ie.hushpath.app.ui.history.HistoryViewModel
 import ie.hushpath.app.ui.home.HomeScreen
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.routecompare.RouteCompareScreen
 import ie.hushpath.app.ui.settings.SettingsScreen
+import ie.hushpath.app.ui.settings.SettingsViewModel
 import ie.hushpath.app.ui.walk.ActiveWalkScreen
 
 object Routes {
@@ -32,6 +39,8 @@ object Routes {
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val repository = remember { HushPathRepository.getInstance(context) }
     val planViewModel: PlanViewModel = viewModel()
 
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
@@ -77,10 +86,26 @@ fun AppNavHost() {
             )
         }
         composable(Routes.HISTORY) {
-            HistoryScreen()
+            val historyViewModel: HistoryViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        return HistoryViewModel(repository) as T
+                    }
+                }
+            )
+            HistoryScreen(viewModel = historyViewModel)
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen()
+            val settingsViewModel: SettingsViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        return SettingsViewModel(repository) as T
+                    }
+                }
+            )
+            SettingsScreen(viewModel = settingsViewModel)
         }
         composable(Routes.FRIENDS) {
             FriendsScreen(onNavigateToLogin = { navController.navigate(Routes.LOGIN) })
@@ -91,7 +116,6 @@ fun AppNavHost() {
     }
 }
 
-// Clears login/create_account off the back stack so Back from Home exits the app.
 private fun NavHostController.navigateToHome() {
     navigate(Routes.HOME) {
         popUpTo(Routes.LOGIN) { inclusive = true }

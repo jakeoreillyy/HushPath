@@ -16,10 +16,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
-data class WalkItem(val dayResId: Int, val routeResId: Int, val score: Int)
+data class WalkItem(val dayLabel: String, val routeTitle: String, val score: Int)
 
 sealed interface HistoryUiState {
     data object Empty : HistoryUiState
@@ -40,14 +42,22 @@ private val SampleHistory = HistoryUiState.Success(
         Pair(R.string.day_sun, 70)
     ),
     walks = listOf(
-        WalkItem(R.string.day_mon, R.string.route_home_to_work, 84),
-        WalkItem(R.string.day_sat, R.string.route_park_loop, 91),
-        WalkItem(R.string.day_wed, R.string.route_college_to_library, 78)
+        WalkItem("Mon", "Home to Work", 84),
+        WalkItem("Sat", "Park loop", 91),
+        WalkItem("Wed", "College to Library", 78)
     )
 )
 
 @Composable
-fun HistoryScreen(state: HistoryUiState = SampleHistory) {
+fun HistoryScreen(
+    viewModel: HistoryViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    HistoryContent(state = state)
+}
+
+@Composable
+fun HistoryContent(state: HistoryUiState = SampleHistory) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -55,7 +65,6 @@ fun HistoryScreen(state: HistoryUiState = SampleHistory) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // Keeps the title and list clear of the system bars and any display cutout.
                 .safeDrawingPadding()
                 .padding(24.dp)
         ) {
@@ -89,7 +98,6 @@ fun HistoryScreen(state: HistoryUiState = SampleHistory) {
                         .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // "This week" Bar Chart Section
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -122,7 +130,6 @@ fun HistoryScreen(state: HistoryUiState = SampleHistory) {
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
-                                            // Bar track: takes the remaining height, bar grows from the bottom
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -150,7 +157,6 @@ fun HistoryScreen(state: HistoryUiState = SampleHistory) {
                         }
                     }
 
-                    // "Recent walks" Header
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
@@ -161,7 +167,6 @@ fun HistoryScreen(state: HistoryUiState = SampleHistory) {
                         )
                     }
 
-                    // Recent walks items
                     items(state.walks) { walk ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -177,14 +182,14 @@ fun HistoryScreen(state: HistoryUiState = SampleHistory) {
                             ) {
                                 Column {
                                     Text(
-                                        text = stringResource(walk.dayResId),
+                                        text = walk.dayLabel,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                         color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = stringResource(walk.routeResId),
+                                        text = walk.routeTitle,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -223,6 +228,6 @@ private fun HistoryScreenEmptyPreview() = HistoryStatePreview(HistoryUiState.Emp
 @Composable
 private fun HistoryStatePreview(state: HistoryUiState) {
     HushPathTheme {
-        HistoryScreen(state)
+        HistoryContent(state)
     }
 }

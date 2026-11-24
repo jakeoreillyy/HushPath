@@ -26,9 +26,14 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
+import ie.hushpath.app.data.api.ClientShareWalkRequest
+import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.db.WalkHistoryEntity
+import ie.hushpath.app.data.repository.HushPathRepository
 import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.theme.HushPathTheme
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Date
 
@@ -40,6 +45,8 @@ fun ActiveWalkScreen(
     activeWalkViewModel: ActiveWalkViewModel = viewModel(),
     onStopWalk: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val uiState by activeWalkViewModel.uiState.collectAsState()
     val tripChoices by planViewModel?.choices?.collectAsState() ?: remember { mutableStateOf(null) }
     val tripDestination = tripChoices?.destination
@@ -56,21 +63,16 @@ fun ActiveWalkScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // Stops the map and buttons at the system navigation bar.
             .navigationBarsPadding()
     ) {
-        // Map (Background)
         val cameraPositionState = rememberCameraPositionState {
             position = CameraPosition.fromLatLngZoom(DublinCityCentre, WALK_MAP_ZOOM)
         }
-        // Height of the stats cards and buttons, measured so the map's own controls
-        // (Google logo, which the Maps terms require to stay visible) sit above them.
         val density = LocalDensity.current
         var bottomPanelHeight by remember { mutableStateOf(0.dp) }
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
-            // Plus the 20.dp screen padding below the panel and a small gap above it.
             contentPadding = PaddingValues(bottom = bottomPanelHeight + 28.dp),
             uiSettings = MapUiSettings(zoomControlsEnabled = false),
             mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM
@@ -79,16 +81,13 @@ fun ActiveWalkScreen(
         when (val state = uiState) {
             ActiveWalkUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
 
-            // Foreground Content
             is ActiveWalkUiState.Active -> Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    // Keeps the cards clear of the status bar and any display cutout.
                     .safeDrawingPadding()
                     .padding(20.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top: Turn Instruction Card & Weather Chip
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -107,7 +106,6 @@ fun ActiveWalkScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            // Weather Chip
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer
@@ -138,13 +136,11 @@ fun ActiveWalkScreen(
                     }
                 }
 
-                // Bottom Section: Stats Cards & Action Buttons
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { bottomPanelHeight = with(density) { it.height.toDp() } }
                 ) {
-                    // Steps & Time Left Cards
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -192,6 +188,8 @@ fun ActiveWalkScreen(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     var isShared by remember { mutableStateOf(false) }
 
                     if (isShared) {
@@ -209,7 +207,19 @@ fun ActiveWalkScreen(
                         }
                     } else {
                         OutlinedButton(
-                            onClick = { isShared = true },
+                            onClick = {
+                                isShared = true
+                                scope.launch {
+                                    HushPathApiClient.instance.shareWalk(
+                                        ClientShareWalkRequest(
+                                            destination = tripDestination ?: "Dublin City Centre",
+                                            distanceKm = 1.2f,
+                                            durationMinutes = 15,
+                                            sensoryTags = "Avoid Steps, Lit Streets"
+                                        )
+                                    )
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth().height(48.dp).padding(bottom = 8.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -219,7 +229,6 @@ fun ActiveWalkScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Large Action Buttons for One-Handed Use
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -267,7 +276,6 @@ fun ActiveWalkScreen(
         }
     }
 
-    // Confirmation Dialog for Stop Walk
     if (showConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showConfirmDialog = false },
@@ -277,6 +285,19 @@ fun ActiveWalkScreen(
                 TextButton(
                     onClick = {
                         showConfirmDialog = false
+                        scope.launch {
+                            HushPathRepository.getInstance(context).insertWalk(
+                                WalkHistoryEntity(
+                                    userId = "local_user",
+                                    startLocation = "Current Location",
+                                    destination = tripDestination ?: "Dublin City Centre",
+                                    distanceKm = 1.2f,
+                                    durationMinutes = 15,
+                                    sensoryTags = "Avoid Steps, Lit Streets",
+                                    timestamp = System.currentTimeMillis()
+                                )
+                            )
+                        }
                         onStopWalk()
                     }
                 ) {
@@ -299,7 +320,6 @@ private fun WeatherCondition.labelRes(): Int = when (this) {
     WeatherCondition.RAIN -> R.string.weather_rain_at
 }
 
-// Formats a time in the app language, following the phone's 12/24-hour setting.
 @Composable
 private fun formatTime(epochMillis: Long): String =
     DateFormat.getTimeFormat(LocalContext.current).format(Date(epochMillis))

@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientSharedWalkDto
 import ie.hushpath.app.ui.theme.HushPathTheme
@@ -34,6 +36,20 @@ private val SampleFeed = FeedUiState.Success(
 
 @Composable
 fun FeedScreen(
+    viewModel: FeedViewModel = viewModel(),
+    onNavigateToLogin: () -> Unit = {}
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.loadFeed()
+    }
+
+    FeedContent(state = state, onNavigateToLogin = onNavigateToLogin)
+}
+
+@Composable
+fun FeedContent(
     state: FeedUiState = SampleFeed,
     onNavigateToLogin: () -> Unit = {}
 ) {
@@ -166,6 +182,6 @@ private fun GuestFeedCard(onNavigateToLogin: () -> Unit) {
 @Composable
 fun FeedScreenPreview() {
     HushPathTheme {
-        FeedScreen()
+        FeedContent()
     }
 }
