@@ -56,7 +56,9 @@ fun AppNavHost() {
                     navController.navigate(Routes.ROUTE_COMPARE) { launchSingleTop = true }
                 },
                 onNavigateToHistory = { navController.navigate(Routes.HISTORY) },
-                onNavigateToSettings = { navController.navigate(Routes.SETTINGS) }
+                onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
+                onNavigateToFriends = { navController.navigate(Routes.FRIENDS) },
+                onNavigateToFeed = { navController.navigate(Routes.FEED) }
             )
         }
         composable(Routes.ROUTE_COMPARE) {

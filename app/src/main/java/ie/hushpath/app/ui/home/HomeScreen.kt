@@ -104,7 +104,9 @@ fun HomeScreen(
     viewModel: PlanViewModel,
     onFindQuietRoute: () -> Unit,
     onNavigateToHistory: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {}
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToFriends: () -> Unit = {},
+    onNavigateToFeed: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val choices by viewModel.choices.collectAsStateWithLifecycle()
@@ -118,7 +120,9 @@ fun HomeScreen(
         onSensoryOptionChange = viewModel::setSensoryOption,
         onFindQuietRoute = onFindQuietRoute,
         onNavigateToHistory = onNavigateToHistory,
-        onNavigateToSettings = onNavigateToSettings
+        onNavigateToSettings = onNavigateToSettings,
+        onNavigateToFriends = onNavigateToFriends,
+        onNavigateToFeed = onNavigateToFeed
     )
 }
 
@@ -132,7 +136,9 @@ private fun HomeContent(
     onSensoryOptionChange: (SensoryOption, Boolean) -> Unit,
     onFindQuietRoute: () -> Unit,
     onNavigateToHistory: () -> Unit,
-    onNavigateToSettings: () -> Unit
+    onNavigateToSettings: () -> Unit,
+    onNavigateToFriends: () -> Unit,
+    onNavigateToFeed: () -> Unit
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
@@ -155,6 +161,8 @@ private fun HomeContent(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            HomeNavChip(label = stringResource(R.string.friends_title), onClick = onNavigateToFriends)
+            HomeNavChip(label = stringResource(R.string.feed_title), onClick = onNavigateToFeed)
             HomeNavChip(label = stringResource(R.string.walk_history_title), onClick = onNavigateToHistory)
             HomeNavChip(label = stringResource(R.string.settings_title), onClick = onNavigateToSettings)
         }
@@ -549,7 +557,9 @@ fun HomeScreenPreview() {
             onSensoryOptionChange = { _, _ -> },
             onFindQuietRoute = {},
             onNavigateToHistory = {},
-            onNavigateToSettings = {}
+            onNavigateToSettings = {},
+            onNavigateToFriends = {},
+            onNavigateToFeed = {}
         )
     }
 }
