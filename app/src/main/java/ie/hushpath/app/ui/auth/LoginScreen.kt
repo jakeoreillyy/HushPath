@@ -145,7 +145,7 @@ fun LoginScreen(
 
             OutlinedButton(
                 onClick = {
-                    HushPathApiClient.instance.isGuest = true
+                    HushPathApiClient.instance.continueAsGuest()
                     onContinueAsGuest()
                 },
                 modifier = Modifier

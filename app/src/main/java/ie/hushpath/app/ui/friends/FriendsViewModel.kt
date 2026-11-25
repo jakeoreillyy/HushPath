@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.data.api.ClientApiResponse
 import ie.hushpath.app.data.api.ClientFriendDto
 import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.api.SESSION_EXPIRED
 import ie.hushpath.app.data.api.errorMessageRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,8 @@ import kotlinx.coroutines.launch
 
 sealed interface FriendsUiState {
     data object Guest : FriendsUiState
+    // The login expired, so the user has to log in again before anything loads.
+    data object SessionExpired : FriendsUiState
     data object Loading : FriendsUiState
     data object Empty : FriendsUiState
     data class Success(
@@ -32,6 +35,7 @@ sealed interface FriendsMessage {
 }
 
 internal fun friendsStateFrom(response: ClientApiResponse<List<ClientFriendDto>>): FriendsUiState {
+    if (response.code == SESSION_EXPIRED) return FriendsUiState.SessionExpired
     val friends = response.data
     if (!response.success || friends == null) return FriendsUiState.Error
 
@@ -87,7 +91,12 @@ class FriendsViewModel(
 
     private fun runAction(onSuccess: FriendsMessage, call: suspend () -> ClientApiResponse<String>) {
         viewModelScope.launch {
-            val result = friendsMessageFrom(call(), onSuccess)
+            val response = call()
+            if (response.code == SESSION_EXPIRED) {
+                _uiState.value = FriendsUiState.SessionExpired
+                return@launch
+            }
+            val result = friendsMessageFrom(response, onSuccess)
             _message.value = result
             // The list only needs refreshing when the change actually went through.
             if (result !is FriendsMessage.Failed) loadFriends()

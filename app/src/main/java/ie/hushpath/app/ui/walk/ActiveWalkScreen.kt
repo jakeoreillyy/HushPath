@@ -28,6 +28,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientShareWalkRequest
 import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.api.SESSION_EXPIRED
 import ie.hushpath.app.data.db.WalkHistoryEntity
 import ie.hushpath.app.data.repository.HushPathRepository
 import ie.hushpath.app.ui.plan.DublinCityCentre
@@ -40,7 +41,7 @@ import java.util.Date
 
 private const val WALK_MAP_ZOOM = 15f
 
-private enum class ShareState { IDLE, SENDING, SHARED, FAILED }
+private enum class ShareState { IDLE, SENDING, SHARED, FAILED, SESSION_EXPIRED }
 
 @Composable
 fun ActiveWalkScreen(
@@ -220,6 +221,14 @@ fun ActiveWalkScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                    } else if (shareState == ShareState.SESSION_EXPIRED) {
+                        // No retry button: sharing can't work again until the user logs in.
+                        Text(
+                            text = stringResource(R.string.error_session_expired),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
                     } else if (canShare && summary != null) {
                         if (shareState == ShareState.FAILED) {
                             Text(
@@ -241,7 +250,11 @@ fun ActiveWalkScreen(
                                             sensoryTags = summary.sensoryTags
                                         )
                                     )
-                                    shareState = if (response.success) ShareState.SHARED else ShareState.FAILED
+                                    shareState = when {
+                                        response.success -> ShareState.SHARED
+                                        response.code == SESSION_EXPIRED -> ShareState.SESSION_EXPIRED
+                                        else -> ShareState.FAILED
+                                    }
                                 }
                             },
                             enabled = shareState != ShareState.SENDING,

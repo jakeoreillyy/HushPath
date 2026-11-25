@@ -220,7 +220,7 @@ fun CreateAccountScreen(
                 )
                 TextButton(
                     onClick = {
-                        HushPathApiClient.instance.isGuest = true
+                        HushPathApiClient.instance.continueAsGuest()
                         onContinueAsGuest()
                     }
                 ) {

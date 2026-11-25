@@ -3,6 +3,7 @@ package ie.hushpath.app.ui.friends
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientApiResponse
 import ie.hushpath.app.data.api.ClientFriendDto
+import ie.hushpath.app.data.api.SESSION_EXPIRED
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,6 +17,11 @@ class FriendsStateTest {
         val state = friendsStateFrom(ClientApiResponse(false, error = "Connection refused"))
 
         assertEquals(FriendsUiState.Error, state)
+    }
+
+    @Test
+    fun expiredSessionAsksToLogInAgain() {
+        assertEquals(FriendsUiState.SessionExpired, friendsStateFrom(ClientApiResponse(false, code = SESSION_EXPIRED)))
     }
 
     @Test

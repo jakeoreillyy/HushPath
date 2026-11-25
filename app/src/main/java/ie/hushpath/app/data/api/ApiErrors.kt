@@ -3,6 +3,9 @@ package ie.hushpath.app.data.api
 import androidx.annotation.StringRes
 import ie.hushpath.app.R
 
+// Set by the client itself (not the server) when a signed-in request gets a 401.
+const val SESSION_EXPIRED = "SESSION_EXPIRED"
+
 // Maps a failure code from the server to a translated message, or null for codes the app doesn't know.
 @StringRes
 fun errorMessageRes(code: String?): Int? = when (code) {

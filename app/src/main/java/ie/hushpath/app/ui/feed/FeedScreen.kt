@@ -1,6 +1,7 @@
 package ie.hushpath.app.ui.feed
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +25,8 @@ import ie.hushpath.app.ui.walk.decodeSensoryTags
 
 sealed interface FeedUiState {
     data object Guest : FeedUiState
+    // The login expired, so the user has to log in again before anything loads.
+    data object SessionExpired : FeedUiState
     data object Loading : FeedUiState
     data object Empty : FeedUiState
     data class Success(val walks: List<ClientSharedWalkDto>) : FeedUiState
@@ -73,7 +76,8 @@ fun FeedContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             when (state) {
-                is FeedUiState.Guest -> GuestFeedCard(onNavigateToLogin = onNavigateToLogin)
+                is FeedUiState.Guest -> GuestFeedCard(R.string.guest_community_guard, onNavigateToLogin)
+                is FeedUiState.SessionExpired -> GuestFeedCard(R.string.error_session_expired, onNavigateToLogin)
                 is FeedUiState.Loading -> Box(
                     modifier = Modifier.fillMaxSize().weight(1f),
                     contentAlignment = Alignment.Center
@@ -171,7 +175,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
 }
 
 @Composable
-private fun GuestFeedCard(onNavigateToLogin: () -> Unit) {
+private fun GuestFeedCard(@StringRes messageRes: Int, onNavigateToLogin: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -182,7 +186,7 @@ private fun GuestFeedCard(onNavigateToLogin: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.guest_community_guard),
+                text = stringResource(messageRes),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )

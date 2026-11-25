@@ -1,6 +1,7 @@
 package ie.hushpath.app.ui.friends
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -93,7 +94,8 @@ fun FriendsContent(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 when (state) {
-                    is FriendsUiState.Guest -> GuestGuardCard(onNavigateToLogin = onNavigateToLogin)
+                    is FriendsUiState.Guest -> GuestGuardCard(R.string.guest_community_guard, onNavigateToLogin)
+                    is FriendsUiState.SessionExpired -> GuestGuardCard(R.string.error_session_expired, onNavigateToLogin)
                     is FriendsUiState.Loading -> Box(
                         modifier = Modifier.fillMaxSize().weight(1f),
                         contentAlignment = Alignment.Center
@@ -292,7 +294,7 @@ private fun FriendCard(friend: ClientFriendDto) {
 }
 
 @Composable
-private fun GuestGuardCard(onNavigateToLogin: () -> Unit) {
+private fun GuestGuardCard(@StringRes messageRes: Int, onNavigateToLogin: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -303,7 +305,7 @@ private fun GuestGuardCard(onNavigateToLogin: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.guest_community_guard),
+                text = stringResource(messageRes),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )
