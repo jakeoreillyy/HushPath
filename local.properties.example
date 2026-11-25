@@ -1,2 +1,6 @@
 # Google maps API
 MAPS_API_KEY=<your-maps-api-key>
+
+# Backend address. The default (http://10.0.2.2:8080) reaches the host machine from the emulator;
+# a physical device needs your computer's LAN address (or http://localhost:8080 with `adb reverse tcp:8080 tcp:8080`).
+# API_BASE_URL=http://192.168.1.20:8080
