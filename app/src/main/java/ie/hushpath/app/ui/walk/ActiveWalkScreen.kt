@@ -75,16 +75,20 @@ fun ActiveWalkScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            // Stops the map and buttons at the system navigation bar.
             .navigationBarsPadding()
     ) {
         val cameraPositionState = rememberCameraPositionState {
             position = CameraPosition.fromLatLngZoom(DublinCityCentre, WALK_MAP_ZOOM)
         }
+        // Height of the stats cards and buttons, measured so the map's own controls
+        // (Google logo, which the Maps terms require to stay visible) sit above them.
         val density = LocalDensity.current
         var bottomPanelHeight by remember { mutableStateOf(0.dp) }
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
+            // Plus the 20.dp screen padding below the panel and a small gap above it.
             contentPadding = PaddingValues(bottom = bottomPanelHeight + 28.dp),
             uiSettings = MapUiSettings(zoomControlsEnabled = false),
             mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM
@@ -96,6 +100,7 @@ fun ActiveWalkScreen(
             is ActiveWalkUiState.Active -> Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Keeps the cards clear of the status bar and any display cutout.
                     .safeDrawingPadding()
                     .padding(20.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -344,6 +349,7 @@ private fun WeatherCondition.labelRes(): Int = when (this) {
     WeatherCondition.RAIN -> R.string.weather_rain_at
 }
 
+// Formats a time in the app language, following the phone's 12/24-hour setting.
 @Composable
 private fun formatTime(epochMillis: Long): String =
     DateFormat.getTimeFormat(LocalContext.current).format(Date(epochMillis))

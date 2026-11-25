@@ -65,6 +65,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // Keeps the title and list clear of the system bars and any display cutout.
                 .safeDrawingPadding()
                 .padding(24.dp)
         ) {
@@ -130,6 +131,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
+                                            // Bar track: takes the remaining height, bar grows from the bottom
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)

@@ -31,6 +31,14 @@ android {
         // Without a key (e.g. on CI) the app still builds; the map just won't load.
         manifestPlaceholders["MAPS_API_KEY"] =
             localProperties.getProperty("MAPS_API_KEY", "MISSING_KEY")
+
+        // The backend address. The default reaches the host machine from the Android emulator;
+        // a physical device needs API_BASE_URL in local.properties (e.g. http://192.168.1.20:8080).
+        buildConfigField(
+            "String",
+            "API_BASE_URL",
+            "\"${localProperties.getProperty("API_BASE_URL", "http://10.0.2.2:8080")}\""
+        )
     }
 
     buildTypes {
@@ -46,6 +54,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

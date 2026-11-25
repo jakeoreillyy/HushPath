@@ -1,5 +1,6 @@
 package ie.hushpath.app.data.api
 
+import ie.hushpath.app.BuildConfig
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -51,9 +52,16 @@ data class ClientSharedWalkDto(
 )
 
 @Serializable
-data class ClientApiResponse<T>(val success: Boolean, val data: T? = null, val error: String? = null)
+// `code` is a stable identifier for a failure (see ApiErrors.kt), `error` is the server's English text.
+data class ClientApiResponse<T>(
+    val success: Boolean,
+    val data: T? = null,
+    val error: String? = null,
+    val code: String? = null
+)
 
-class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
+// The server address comes from BuildConfig (set API_BASE_URL in local.properties to use a physical device).
+class HushPathApiClient(val baseUrl: String = BuildConfig.API_BASE_URL) {
     var authToken: String? = null
     var isGuest: Boolean = false
 
@@ -80,29 +88,13 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
     private suspend inline fun <reified T> safeRequest(
         crossinline call: suspend (String) -> ClientApiResponse<T>
     ): ClientApiResponse<T> {
-        val urlsToTry = mutableListOf(baseUrl)
-        if (baseUrl.contains("10.0.2.2")) {
-            urlsToTry.add(baseUrl.replace("10.0.2.2", "127.0.0.1"))
-            urlsToTry.add(baseUrl.replace("10.0.2.2", "localhost"))
-        } else if (baseUrl.contains("127.0.0.1")) {
-            urlsToTry.add(baseUrl.replace("127.0.0.1", "10.0.2.2"))
-            urlsToTry.add(baseUrl.replace("127.0.0.1", "localhost"))
+        return try {
+            call(baseUrl)
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
+            // No server reply: error stays null so each screen shows its own translated message, not exception text.
+            ClientApiResponse(false)
         }
-
-        // Only a host that can't be reached falls through to the next one. Once the server answers,
-        // its reply (including a refusal such as "User not found") is the result.
-        for (url in urlsToTry.distinct()) {
-            val response = try {
-                call(url)
-            } catch (e: Exception) {
-                currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed try
-                continue
-            }
-            this.baseUrl = url
-            return response
-        }
-        // No server reply: error stays null so each screen shows its own translated message, not exception text.
-        return ClientApiResponse(false)
     }
 
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
