@@ -125,4 +125,9 @@
     <string name="no_feed_items">No friend activity yet</string>
     <string name="share_walk_button">Share walk with friends</string>
     <string name="walk_shared_success">Walk shared with friends!</string>
+
+    <string name="error_fill_all_fields">Please fill in all required fields</string>
+    <string name="error_passwords_mismatch">Passwords do not match</string>
+    <string name="error_invalid_credentials">Invalid email or password</string>
+    <string name="error_registration_failed">Registration failed</string>
 </resources>

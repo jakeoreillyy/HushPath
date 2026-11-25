@@ -16,7 +16,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.hushpath.app.R
+import ie.hushpath.app.data.api.ClientAuthRequest
+import ie.hushpath.app.data.api.HushPathApiClient
 import ie.hushpath.app.ui.theme.HushPathTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun CreateAccountScreen(
@@ -30,8 +33,14 @@ fun CreateAccountScreen(
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // safeDrawingPadding keeps content above the keyboard; the Column scrolls when it doesn't fit.
+    val scope = rememberCoroutineScope()
+    val fillFieldsError = stringResource(R.string.error_fill_all_fields)
+    val passwordMismatchError = stringResource(R.string.error_passwords_mismatch)
+    val registrationFailedError = stringResource(R.string.error_registration_failed)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -50,7 +59,10 @@ fun CreateAccountScreen(
 
             AuthTextField(
                 value = firstName,
-                onValueChange = { firstName = it },
+                onValueChange = {
+                    firstName = it
+                    errorMessage = null
+                },
                 label = stringResource(R.string.first_name_label)
             )
 
@@ -58,7 +70,10 @@ fun CreateAccountScreen(
 
             AuthTextField(
                 value = lastName,
-                onValueChange = { lastName = it },
+                onValueChange = {
+                    lastName = it
+                    errorMessage = null
+                },
                 label = stringResource(R.string.last_name_label)
             )
 
@@ -66,7 +81,10 @@ fun CreateAccountScreen(
 
             AuthTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = {
+                    email = it
+                    errorMessage = null
+                },
                 label = stringResource(R.string.email_label)
             )
 
@@ -74,7 +92,10 @@ fun CreateAccountScreen(
 
             PasswordField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it
+                    errorMessage = null
+                },
                 label = stringResource(R.string.password_label),
                 showPassword = showPassword,
                 onToggleShowPassword = { showPassword = !showPassword }
@@ -84,26 +105,77 @@ fun CreateAccountScreen(
 
             PasswordField(
                 value = confirmPassword,
-                onValueChange = { confirmPassword = it },
+                onValueChange = {
+                    confirmPassword = it
+                    errorMessage = null
+                },
                 label = stringResource(R.string.confirm_password_label),
                 showPassword = showPassword,
                 onToggleShowPassword = { showPassword = !showPassword }
             )
 
+            if (errorMessage != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(12.dp),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
-                onClick = onCreateAccount,
+                onClick = {
+                    if (firstName.isBlank() || email.isBlank() || password.isBlank() || confirmPassword.isBlank()) {
+                        errorMessage = fillFieldsError
+                        return@Button
+                    }
+                    if (password != confirmPassword) {
+                        errorMessage = passwordMismatchError
+                        return@Button
+                    }
+                    isLoading = true
+                    errorMessage = null
+                    scope.launch {
+                        val response = HushPathApiClient.instance.register(
+                            ClientAuthRequest(email = email.trim(), password = password, username = firstName.trim())
+                        )
+                        isLoading = false
+                        if (response.success && response.data != null) {
+                            onCreateAccount()
+                        } else {
+                            errorMessage = response.error ?: registrationFailedError
+                        }
+                    }
+                },
+                enabled = !isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.create_account),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.5.dp
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.create_account),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -140,7 +212,12 @@ fun CreateAccountScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp
                 )
-                TextButton(onClick = onContinueAsGuest) {
+                TextButton(
+                    onClick = {
+                        HushPathApiClient.instance.isGuest = true
+                        onContinueAsGuest()
+                    }
+                ) {
                     Text(
                         text = stringResource(R.string.continue_as_guest),
                         color = MaterialTheme.colorScheme.primary,

@@ -51,7 +51,7 @@ data class ClientSharedWalkDto(
 @Serializable
 data class ClientApiResponse<T>(val success: Boolean, val data: T? = null, val error: String? = null)
 
-class HushPathApiClient(private val baseUrl: String = "http://10.0.2.2:8080") {
+class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
     var authToken: String? = null
     var isGuest: Boolean = false
 
@@ -60,6 +60,13 @@ class HushPathApiClient(private val baseUrl: String = "http://10.0.2.2:8080") {
     }
 
     private val client = HttpClient(CIO) {
+        engine {
+            requestTimeout = 10_000
+            endpoint {
+                connectTimeout = 5_000
+                socketTimeout = 10_000
+            }
+        }
         install(ContentNegotiation) {
             json(Json {
                 ignoreUnknownKeys = true
@@ -68,13 +75,39 @@ class HushPathApiClient(private val baseUrl: String = "http://10.0.2.2:8080") {
         }
     }
 
+    private suspend inline fun <reified T> safeRequest(
+        crossinline call: suspend (String) -> ClientApiResponse<T>
+    ): ClientApiResponse<T> {
+        val urlsToTry = mutableListOf(baseUrl)
+        if (baseUrl.contains("10.0.2.2")) {
+            urlsToTry.add(baseUrl.replace("10.0.2.2", "127.0.0.1"))
+            urlsToTry.add(baseUrl.replace("10.0.2.2", "localhost"))
+        } else if (baseUrl.contains("127.0.0.1")) {
+            urlsToTry.add(baseUrl.replace("127.0.0.1", "10.0.2.2"))
+            urlsToTry.add(baseUrl.replace("127.0.0.1", "localhost"))
+        }
+
+        var lastResponse: ClientApiResponse<T>? = null
+        for (url in urlsToTry.distinct()) {
+            val response = runCatching { call(url) }
+                .getOrElse { ClientApiResponse(false, error = it.message) }
+
+            if (response.success) {
+                this.baseUrl = url
+                return response
+            }
+            lastResponse = response
+        }
+        return lastResponse ?: ClientApiResponse(false, error = "Connection failed")
+    }
+
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        val response = runCatching {
-            client.post("$baseUrl/auth/register") {
+        val response = safeRequest<ClientAuthResponse> { url ->
+            client.post("$url/auth/register") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
-            }.body<ClientApiResponse<ClientAuthResponse>>()
-        }.getOrElse { ClientApiResponse(false, error = it.message) }
+            }.body()
+        }
 
         if (response.success && response.data != null) {
             this.authToken = response.data.token
@@ -84,12 +117,12 @@ class HushPathApiClient(private val baseUrl: String = "http://10.0.2.2:8080") {
     }
 
     suspend fun login(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        val response = runCatching {
-            client.post("$baseUrl/auth/login") {
+        val response = safeRequest<ClientAuthResponse> { url ->
+            client.post("$url/auth/login") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
-            }.body<ClientApiResponse<ClientAuthResponse>>()
-        }.getOrElse { ClientApiResponse(false, error = it.message) }
+            }.body()
+        }
 
         if (response.success && response.data != null) {
             this.authToken = response.data.token
@@ -99,48 +132,48 @@ class HushPathApiClient(private val baseUrl: String = "http://10.0.2.2:8080") {
     }
 
     suspend fun getFriends(): ClientApiResponse<List<ClientFriendDto>> {
-        return runCatching {
-            client.get("$baseUrl/friends") {
+        return safeRequest { url ->
+            client.get("$url/friends") {
                 authToken?.let { bearerAuth(it) }
-            }.body<ClientApiResponse<List<ClientFriendDto>>>()
-        }.getOrElse { ClientApiResponse(false, error = it.message) }
+            }.body()
+        }
     }
 
     suspend fun sendFriendRequest(target: String): ClientApiResponse<Unit> {
-        return runCatching {
-            client.post("$baseUrl/friends/request") {
+        return safeRequest { url ->
+            client.post("$url/friends/request") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(ClientFriendRequestDto(target))
-            }.body<ClientApiResponse<Unit>>()
-        }.getOrElse { ClientApiResponse(false, error = it.message) }
+            }.body()
+        }
     }
 
     suspend fun acceptFriendRequest(friendId: String): ClientApiResponse<Unit> {
-        return runCatching {
-            client.post("$baseUrl/friends/accept") {
+        return safeRequest { url ->
+            client.post("$url/friends/accept") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(ClientAcceptFriendDto(friendId))
-            }.body<ClientApiResponse<Unit>>()
-        }.getOrElse { ClientApiResponse(false, error = it.message) }
+            }.body()
+        }
     }
 
     suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<Unit> {
-        return runCatching {
-            client.post("$baseUrl/walks/share") {
+        return safeRequest { url ->
+            client.post("$url/walks/share") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(request)
-            }.body<ClientApiResponse<Unit>>()
-        }.getOrElse { ClientApiResponse(false, error = it.message) }
+            }.body()
+        }
     }
 
     suspend fun getWalkFeed(): ClientApiResponse<List<ClientSharedWalkDto>> {
-        return runCatching {
-            client.get("$baseUrl/walks/feed") {
+        return safeRequest { url ->
+            client.get("$url/walks/feed") {
                 authToken?.let { bearerAuth(it) }
-            }.body<ClientApiResponse<List<ClientSharedWalkDto>>>()
-        }.getOrElse { ClientApiResponse(false, error = it.message) }
+            }.body()
+        }
     }
 }
