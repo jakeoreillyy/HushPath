@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientAuthRequest
 import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.api.errorMessageRes
 import ie.hushpath.app.ui.theme.HushPathTheme
 import kotlinx.coroutines.launch
 
@@ -36,11 +38,13 @@ fun CreateAccountScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val fillFieldsError = stringResource(R.string.error_fill_all_fields)
     val passwordMismatchError = stringResource(R.string.error_passwords_mismatch)
     val unreachableError = stringResource(R.string.error_server_unreachable)
 
+    // safeDrawingPadding keeps content above the keyboard; the Column scrolls when it doesn't fit.
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -153,7 +157,9 @@ fun CreateAccountScreen(
                         if (response.success && response.data != null) {
                             onCreateAccount()
                         } else {
-                            errorMessage = response.error ?: unreachableError
+                            errorMessage = errorMessageRes(response.code)?.let { resources.getString(it) }
+                                ?: response.error
+                                ?: unreachableError
                         }
                     }
                 },

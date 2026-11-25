@@ -138,4 +138,17 @@
     <string name="error_fill_all_fields">Please fill in all required fields</string>
     <string name="error_passwords_mismatch">Passwords do not match</string>
     <string name="error_server_unreachable">Couldn\'t reach HushPath. Check your connection and try again.</string>
+    <string name="error_invalid_credentials">Invalid email or password</string>
+    <string name="error_email_taken">An account with this email already exists</string>
+    <string name="error_password_too_long">That password is too long</string>
+    <string name="friend_error_not_found">No user found with that email or username</string>
+    <string name="friend_error_ambiguous">Several people use that username. Try their email instead.</string>
+    <string name="friend_error_self">You can\'t add yourself as a friend</string>
+    <string name="friend_error_already_friends">You\'re already friends</string>
+    <string name="friend_error_already_sent">You\'ve already sent this person a request</string>
+    <string name="friend_error_incoming_pending">This person has already sent you a request. Accept it below.</string>
+    <string name="friend_error_pending_not_found">That request is no longer pending</string>
+    <string name="feed_walked_to">Walked to %1$s</string>
+    <string name="feed_preferences">Preferences: %1$s</string>
+    <string name="feed_distance_duration">%1$.1f km · %2$d min</string>
 </resources>

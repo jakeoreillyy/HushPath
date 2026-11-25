@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,13 +59,13 @@ fun FriendsContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val sentText = stringResource(R.string.friend_request_sent)
     val acceptedText = stringResource(R.string.friend_request_accepted)
-    val failedText = stringResource(R.string.friend_action_failed)
+    val resources = LocalResources.current
     LaunchedEffect(message) {
         val text = when (message) {
             null -> return@LaunchedEffect
             FriendsMessage.RequestSent -> sentText
             FriendsMessage.RequestAccepted -> acceptedText
-            is FriendsMessage.Failed -> message.reason ?: failedText
+            is FriendsMessage.Failed -> resources.getString(message.messageRes ?: R.string.friend_action_failed)
         }
         // Clear after showing: clearing first would restart this effect and cancel the snackbar.
         snackbarHostState.showSnackbar(text)

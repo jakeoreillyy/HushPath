@@ -36,11 +36,11 @@ fun Route.authRoutes() {
             val request = runCatching { call.receive<AuthRequest>() }.getOrNull()
             val email = request?.email?.trim()?.lowercase()
             if (request == null || email.isNullOrBlank() || request.password.isBlank()) {
-                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Invalid email or password"))
+                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Invalid email or password", code = "INVALID_INPUT"))
                 return@post
             }
             if (request.password.toByteArray().size > MAX_PASSWORD_BYTES) {
-                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Password is too long"))
+                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Password is too long", code = "PASSWORD_TOO_LONG"))
                 return@post
             }
 
@@ -70,7 +70,7 @@ fun Route.authRoutes() {
             }
 
             if (!created) {
-                call.respond(HttpStatusCode.Conflict, ApiResponse<AuthResponse>(false, error = "User with this email already exists"))
+                call.respond(HttpStatusCode.Conflict, ApiResponse<AuthResponse>(false, error = "User with this email already exists", code = "EMAIL_TAKEN"))
                 return@post
             }
 
@@ -85,7 +85,7 @@ fun Route.authRoutes() {
             val email = request?.email?.trim()?.lowercase()
             if (request == null || email.isNullOrBlank() || request.password.isBlank() ||
                 request.password.toByteArray().size > MAX_PASSWORD_BYTES) {
-                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Invalid credentials"))
+                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Invalid credentials", code = "INVALID_CREDENTIALS"))
                 return@post
             }
 
@@ -94,7 +94,7 @@ fun Route.authRoutes() {
             }
 
             if (userRow == null || !passwordMatches(request.password, userRow[UsersTable.passwordHash])) {
-                call.respond(HttpStatusCode.Unauthorized, ApiResponse<AuthResponse>(false, error = "Invalid email or password"))
+                call.respond(HttpStatusCode.Unauthorized, ApiResponse<AuthResponse>(false, error = "Invalid email or password", code = "INVALID_CREDENTIALS"))
                 return@post
             }
 

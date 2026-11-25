@@ -1,9 +1,9 @@
 package ie.hushpath.app.ui.friends
 
+import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientApiResponse
 import ie.hushpath.app.data.api.ClientFriendDto
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FriendsStateTest {
@@ -43,16 +43,20 @@ class FriendsStateTest {
     }
 
     @Test
-    fun failedActionCarriesTheServersReason() {
-        val message = friendsMessageFrom(ClientApiResponse(false, error = "User not found"), FriendsMessage.RequestSent)
+    fun failedActionIsTranslatedFromTheServersCode() {
+        val response = ClientApiResponse<String>(false, error = "User not found", code = "NOT_FOUND")
 
-        assertEquals(FriendsMessage.Failed("User not found"), message)
+        val message = friendsMessageFrom(response, FriendsMessage.RequestSent)
+
+        assertEquals(FriendsMessage.Failed(R.string.friend_error_not_found), message)
     }
 
     @Test
-    fun failedActionWithNoReasonStillFails() {
-        val message = friendsMessageFrom(ClientApiResponse(false), FriendsMessage.RequestAccepted)
+    fun failedActionWithAnUnknownOrMissingCodeFallsBackToAGenericMessage() {
+        val unknown = friendsMessageFrom(ClientApiResponse(false, code = "SOMETHING_NEW"), FriendsMessage.RequestAccepted)
+        val missing = friendsMessageFrom(ClientApiResponse(false), FriendsMessage.RequestAccepted)
 
-        assertTrue(message is FriendsMessage.Failed && message.reason == null)
+        assertEquals(FriendsMessage.Failed(null), unknown)
+        assertEquals(FriendsMessage.Failed(null), missing)
     }
 }

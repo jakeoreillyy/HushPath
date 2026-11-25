@@ -142,7 +142,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "${walk.distanceKm} km · ${walk.durationMinutes} min",
+                        text = stringResource(R.string.feed_distance_duration, walk.distanceKm, walk.durationMinutes),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -152,7 +152,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Walked to ${walk.destination}",
+                text = stringResource(R.string.feed_walked_to, walk.destination),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -161,7 +161,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
                     ?: walk.sensoryTags
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Preferences: $tags",
+                    text = stringResource(R.string.feed_preferences, tags),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -165,8 +165,13 @@ class FriendRoutesTest {
         val client = jsonClient()
         val alice = client.registerUser("alice@hushpath.ie", "alice")
 
-        assertEquals(HttpStatusCode.BadRequest, client.sendRequest(alice.token, "alice").status)
-        assertEquals(HttpStatusCode.NotFound, client.sendRequest(alice.token, "nobody").status)
+        val self = client.sendRequest(alice.token, "alice")
+        val unknown = client.sendRequest(alice.token, "nobody")
+
+        assertEquals(HttpStatusCode.BadRequest, self.status)
+        assertEquals("SELF", self.body<ApiResponse<Unit>>().code)
+        assertEquals(HttpStatusCode.NotFound, unknown.status)
+        assertEquals("NOT_FOUND", unknown.body<ApiResponse<Unit>>().code)
     }
 
     @Test

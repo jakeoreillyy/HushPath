@@ -118,7 +118,7 @@ fun Route.friendRoutes() {
                 if (outcome == RequestOutcome.SENT) {
                     call.respond(outcome.status, ApiResponse(true, data = outcome.message))
                 } else {
-                    call.respond(outcome.status, ApiResponse<Unit>(false, error = outcome.message))
+                    call.respond(outcome.status, ApiResponse<Unit>(false, error = outcome.message, code = outcome.name))
                 }
             }
 
@@ -145,7 +145,7 @@ fun Route.friendRoutes() {
                 if (updatedCount > 0) {
                     call.respond(HttpStatusCode.OK, ApiResponse(true, data = "Friend request accepted"))
                 } else {
-                    call.respond(HttpStatusCode.NotFound, ApiResponse<Unit>(false, error = "Pending request not found"))
+                    call.respond(HttpStatusCode.NotFound, ApiResponse<Unit>(false, error = "Pending request not found", code = "PENDING_NOT_FOUND"))
                 }
             }
         }

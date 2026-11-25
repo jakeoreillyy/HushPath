@@ -81,7 +81,10 @@ class AuthRoutesTest {
         val client = jsonClient()
         client.register("alice@hushpath.ie", "password123", "alice")
 
-        assertEquals(HttpStatusCode.Unauthorized, client.login("alice@hushpath.ie", "wrong-password").status)
+        val response = client.login("alice@hushpath.ie", "wrong-password")
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertEquals("INVALID_CREDENTIALS", response.body<ApiResponse<AuthResponse>>().code)
     }
 
     @Test
@@ -98,7 +101,10 @@ class AuthRoutesTest {
         val client = jsonClient()
         client.register("alice@hushpath.ie", "password123", "alice")
 
-        assertEquals(HttpStatusCode.Conflict, client.register("ALICE@hushpath.ie", "other-password", "alice2").status)
+        val response = client.register("ALICE@hushpath.ie", "other-password", "alice2")
+
+        assertEquals(HttpStatusCode.Conflict, response.status)
+        assertEquals("EMAIL_TAKEN", response.body<ApiResponse<AuthResponse>>().code)
     }
 
     @Test

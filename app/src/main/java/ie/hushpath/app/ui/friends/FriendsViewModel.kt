@@ -1,10 +1,12 @@
 package ie.hushpath.app.ui.friends
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.data.api.ClientApiResponse
 import ie.hushpath.app.data.api.ClientFriendDto
 import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.api.errorMessageRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,8 +27,8 @@ sealed interface FriendsUiState {
 sealed interface FriendsMessage {
     data object RequestSent : FriendsMessage
     data object RequestAccepted : FriendsMessage
-    // reason is the server's explanation (e.g. "User not found"), or null when there is none.
-    data class Failed(val reason: String?) : FriendsMessage
+    // messageRes is the translated explanation for the server's failure code, or null to show a generic message.
+    data class Failed(@param:StringRes val messageRes: Int?) : FriendsMessage
 }
 
 internal fun friendsStateFrom(response: ClientApiResponse<List<ClientFriendDto>>): FriendsUiState {
@@ -39,7 +41,7 @@ internal fun friendsStateFrom(response: ClientApiResponse<List<ClientFriendDto>>
 }
 
 internal fun friendsMessageFrom(response: ClientApiResponse<String>, onSuccess: FriendsMessage): FriendsMessage =
-    if (response.success) onSuccess else FriendsMessage.Failed(response.error)
+    if (response.success) onSuccess else FriendsMessage.Failed(errorMessageRes(response.code))
 
 class FriendsViewModel(
     private val apiClient: HushPathApiClient = HushPathApiClient.instance,
