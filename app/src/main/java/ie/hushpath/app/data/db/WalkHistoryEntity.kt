@@ -13,5 +13,7 @@ data class WalkHistoryEntity(
     val distanceKm: Float,
     val durationMinutes: Int,
     val sensoryTags: String,
-    val timestamp: Long
+    val timestamp: Long,
+    // Quietness score of the route walked; null for walks saved before scores were recorded.
+    val score: Int? = null
 )

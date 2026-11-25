@@ -124,6 +124,9 @@
     <string name="no_feed_items">Gan gníomhaíocht cairde fós</string>
     <string name="share_walk_button">Roinn siúlóid le cairde</string>
     <string name="walk_shared_success">Siúlóid roinnte le cairde!</string>
+    <string name="walk_share_failed">Níorbh fhéidir do shiúlóid a roinnt. Bain triail eile as.</string>
+    <string name="walk_unnamed">Siúlóid gan ainm</string>
+    <string name="walk_current_location">Suíomh reatha</string>
 
     <string name="error_fill_all_fields">Líon isteach gach réimse riachtanach, le do thoil</string>
     <string name="error_passwords_mismatch">Ní thagann na pasfhocail le chéile</string>

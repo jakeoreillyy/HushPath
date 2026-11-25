@@ -139,7 +139,8 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
         }
     }
 
-    suspend fun sendFriendRequest(target: String): ClientApiResponse<Unit> {
+    // The server replies with a text message in `data`, so these are typed String (Unit can't decode a JSON string).
+    suspend fun sendFriendRequest(target: String): ClientApiResponse<String> {
         return safeRequest { url ->
             client.post("$url/friends/request") {
                 contentType(ContentType.Application.Json)
@@ -149,7 +150,7 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
         }
     }
 
-    suspend fun acceptFriendRequest(friendId: String): ClientApiResponse<Unit> {
+    suspend fun acceptFriendRequest(friendId: String): ClientApiResponse<String> {
         return safeRequest { url ->
             client.post("$url/friends/accept") {
                 contentType(ContentType.Application.Json)
@@ -159,7 +160,7 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
         }
     }
 
-    suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<Unit> {
+    suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<String> {
         return safeRequest { url ->
             client.post("$url/walks/share") {
                 contentType(ContentType.Application.Json)

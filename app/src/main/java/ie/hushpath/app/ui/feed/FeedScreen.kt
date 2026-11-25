@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientSharedWalkDto
 import ie.hushpath.app.ui.theme.HushPathTheme
+import ie.hushpath.app.ui.walk.decodeSensoryTags
 
 sealed interface FeedUiState {
     data object Guest : FeedUiState
@@ -29,8 +30,8 @@ sealed interface FeedUiState {
 
 private val SampleFeed = FeedUiState.Success(
     walks = listOf(
-        ClientSharedWalkDto(1, "1", "Bob", "Grand Canal Dock", 2.1f, 25, "Avoid Steps", System.currentTimeMillis() - 3600000),
-        ClientSharedWalkDto(2, "2", "Sarah", "Phoenix Park Loop", 4.5f, 52, "Lit Streets, Prefer Parks", System.currentTimeMillis() - 86400000)
+        ClientSharedWalkDto(1, "1", "Bob", "Grand Canal Dock", 2.1f, 25, "AVOID_STEPS", System.currentTimeMillis() - 3600000),
+        ClientSharedWalkDto(2, "2", "Sarah", "Phoenix Park Loop", 4.5f, 52, "LIT_STREETS,PREFER_PARKS", System.currentTimeMillis() - 86400000)
     )
 )
 
@@ -142,9 +143,11 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
                 fontWeight = FontWeight.Medium
             )
             if (walk.sensoryTags.isNotBlank()) {
+                val tags = decodeSensoryTags(walk.sensoryTags)?.map { stringResource(it.label) }?.joinToString(", ")
+                    ?: walk.sensoryTags
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Preferences: ${walk.sensoryTags}",
+                    text = "Preferences: $tags",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

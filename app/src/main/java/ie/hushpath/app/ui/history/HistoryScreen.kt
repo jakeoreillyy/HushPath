@@ -21,7 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
-data class WalkItem(val dayLabel: String, val routeTitle: String, val score: Int)
+data class WalkItem(val dayLabel: String, val routeTitle: String, val score: Int?)
 
 sealed interface HistoryUiState {
     data object Empty : HistoryUiState
@@ -194,7 +194,8 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Surface(
+                                // Walks saved before scores were recorded have none to show.
+                                if (walk.score != null) Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
