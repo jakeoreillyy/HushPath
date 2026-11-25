@@ -9,6 +9,9 @@
 /.idea/assetWizardSettings.xml
 .DS_Store
 /build
+/app/build
+/backend/build
+/backend/h2db
 /captures
 .externalNativeBuild
 .cxx
