@@ -65,5 +65,7 @@ data class SharedWalkDto(
 data class ApiResponse<T>(
     val success: Boolean,
     val data: T? = null,
-    val error: String? = null
+    val error: String? = null,
+    // Stable identifier for a failure so clients can show their own translated message instead of `error`.
+    val code: String? = null
 )

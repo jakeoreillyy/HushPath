@@ -26,6 +26,9 @@ dependencies {
     implementation(libs.exposed.jdbc)
     implementation(libs.h2.database)
 
+    // Password hashing
+    implementation(libs.jbcrypt)
+
     // Logging & Serialization
     implementation(libs.logback)
     implementation(libs.kotlinx.serialization.json)

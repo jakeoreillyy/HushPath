@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+// The state holds data only. The screen turns these into text with string resources.
 enum class ThemeOption { FOLLOW_SYSTEM, LIGHT, DARK }
 
 enum class AppLanguage(val tag: String) { ENGLISH("en"), IRISH("ga") }
@@ -65,6 +66,7 @@ class SettingsViewModel(
         }
     }
 
+    // AppCompat saves the language choice and applies it to the app.
     fun setLanguage(language: AppLanguage) =
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
 

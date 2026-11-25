@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Debug builds only: the local dev backend is plain http. Ktor's CIO engine doesn't check this
+         policy, so it doesn't block http in release; point API_BASE_URL at an https server for release. -->
+    <application android:usesCleartextTraffic="true" />
+
+</manifest>

@@ -1,12 +1,17 @@
 package ie.hushpath.app.data.api
 
+import ie.hushpath.app.BuildConfig
 import io.ktor.client.*
 import io.ktor.client.call.*
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
+import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -49,9 +54,26 @@ data class ClientSharedWalkDto(
 )
 
 @Serializable
-data class ClientApiResponse<T>(val success: Boolean, val data: T? = null, val error: String? = null)
+// `code` is a stable identifier for a failure (see ApiErrors.kt), `error` is the server's English text.
+data class ClientApiResponse<T>(
+    val success: Boolean,
+    val data: T? = null,
+    val error: String? = null,
+    val code: String? = null
+)
 
-class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
+// The server address comes from BuildConfig (set API_BASE_URL in local.properties to use a physical device).
+// Tests pass a mock engine instead of the real network one.
+class HushPathApiClient(
+    val baseUrl: String = BuildConfig.API_BASE_URL,
+    engine: HttpClientEngine = CIO.create {
+        requestTimeout = 10_000
+        endpoint {
+            connectTimeout = 5_000
+            socketTimeout = 10_000
+        }
+    }
+) {
     var authToken: String? = null
     var isGuest: Boolean = false
 
@@ -59,14 +81,13 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
         val instance = HushPathApiClient()
     }
 
-    private val client = HttpClient(CIO) {
-        engine {
-            requestTimeout = 10_000
-            endpoint {
-                connectTimeout = 5_000
-                socketTimeout = 10_000
-            }
-        }
+    // Drops any token from an earlier login in this process, so a guest can't use signed-in features.
+    fun continueAsGuest() {
+        authToken = null
+        isGuest = true
+    }
+
+    private val client = HttpClient(engine) {
         install(ContentNegotiation) {
             json(Json {
                 ignoreUnknownKeys = true
@@ -75,38 +96,35 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
         }
     }
 
+    // `authenticated` is false for login and register, whose 401 means wrong credentials, not an expired session.
     private suspend inline fun <reified T> safeRequest(
-        crossinline call: suspend (String) -> ClientApiResponse<T>
+        authenticated: Boolean = true,
+        crossinline call: suspend (String) -> HttpResponse
     ): ClientApiResponse<T> {
-        val urlsToTry = mutableListOf(baseUrl)
-        if (baseUrl.contains("10.0.2.2")) {
-            urlsToTry.add(baseUrl.replace("10.0.2.2", "127.0.0.1"))
-            urlsToTry.add(baseUrl.replace("10.0.2.2", "localhost"))
-        } else if (baseUrl.contains("127.0.0.1")) {
-            urlsToTry.add(baseUrl.replace("127.0.0.1", "10.0.2.2"))
-            urlsToTry.add(baseUrl.replace("127.0.0.1", "localhost"))
-        }
-
-        var lastResponse: ClientApiResponse<T>? = null
-        for (url in urlsToTry.distinct()) {
-            val response = runCatching { call(url) }
-                .getOrElse { ClientApiResponse(false, error = it.message) }
-
-            if (response.success) {
-                this.baseUrl = url
-                return response
+        val sentToken = authToken
+        return try {
+            val response = call(baseUrl)
+            if (authenticated && response.status == HttpStatusCode.Unauthorized) {
+                // The token expired or the server restarted with a new secret; the server sends no body here.
+                // Only drop it if no new login replaced it while this request was in flight.
+                if (authToken == sentToken) authToken = null
+                ClientApiResponse(false, code = SESSION_EXPIRED)
+            } else {
+                response.body()
             }
-            lastResponse = response
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
+            // No server reply: error stays null so each screen shows its own translated message, not exception text.
+            ClientApiResponse(false)
         }
-        return lastResponse ?: ClientApiResponse(false, error = "Connection failed")
     }
 
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        val response = safeRequest<ClientAuthResponse> { url ->
+        val response = safeRequest<ClientAuthResponse>(authenticated = false) { url ->
             client.post("$url/auth/register") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
-            }.body()
+            }
         }
 
         if (response.success && response.data != null) {
@@ -117,11 +135,11 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
     }
 
     suspend fun login(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        val response = safeRequest<ClientAuthResponse> { url ->
+        val response = safeRequest<ClientAuthResponse>(authenticated = false) { url ->
             client.post("$url/auth/login") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
-            }.body()
+            }
         }
 
         if (response.success && response.data != null) {
@@ -135,37 +153,38 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
         return safeRequest { url ->
             client.get("$url/friends") {
                 authToken?.let { bearerAuth(it) }
-            }.body()
+            }
         }
     }
 
-    suspend fun sendFriendRequest(target: String): ClientApiResponse<Unit> {
+    // The server replies with a text message in `data`, so these are typed String (Unit can't decode a JSON string).
+    suspend fun sendFriendRequest(target: String): ClientApiResponse<String> {
         return safeRequest { url ->
             client.post("$url/friends/request") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(ClientFriendRequestDto(target))
-            }.body()
+            }
         }
     }
 
-    suspend fun acceptFriendRequest(friendId: String): ClientApiResponse<Unit> {
+    suspend fun acceptFriendRequest(friendId: String): ClientApiResponse<String> {
         return safeRequest { url ->
             client.post("$url/friends/accept") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(ClientAcceptFriendDto(friendId))
-            }.body()
+            }
         }
     }
 
-    suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<Unit> {
+    suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<String> {
         return safeRequest { url ->
             client.post("$url/walks/share") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(request)
-            }.body()
+            }
         }
     }
 
@@ -173,7 +192,7 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
         return safeRequest { url ->
             client.get("$url/walks/feed") {
                 authToken?.let { bearerAuth(it) }
-            }.body()
+            }
         }
     }
 }

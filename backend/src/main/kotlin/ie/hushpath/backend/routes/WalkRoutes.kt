@@ -2,6 +2,8 @@ package ie.hushpath.backend.routes
 
 import ie.hushpath.backend.db.DatabaseFactory.dbQuery
 import ie.hushpath.backend.db.FriendsTable
+import ie.hushpath.backend.db.MAX_DESTINATION_LENGTH
+import ie.hushpath.backend.db.MAX_SENSORY_TAGS_LENGTH
 import ie.hushpath.backend.db.UsersTable
 import ie.hushpath.backend.db.WalksTable
 import ie.hushpath.backend.models.*
@@ -16,6 +18,12 @@ import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.or
 import org.jetbrains.exposed.sql.selectAll
 
+// Text must fit its column (longer values would be a database error and a 500), and numbers can't be negative.
+private fun ShareWalkRequest.isValid(): Boolean =
+    destination.isNotBlank() && destination.length <= MAX_DESTINATION_LENGTH &&
+        sensoryTags.length <= MAX_SENSORY_TAGS_LENGTH &&
+        distanceKm >= 0f && durationMinutes >= 0
+
 fun Route.walkRoutes() {
     authenticate("auth-jwt") {
         route("/walks") {
@@ -25,8 +33,8 @@ fun Route.walkRoutes() {
                 val userId = principal?.payload?.getClaim("userId")?.asString()
                 val request = runCatching { call.receive<ShareWalkRequest>() }.getOrNull()
 
-                if (userId == null || request == null || request.destination.isBlank()) {
-                    call.respond(HttpStatusCode.BadRequest, ApiResponse<Unit>(false, error = "Invalid walk payload"))
+                if (userId == null || request == null || !request.isValid()) {
+                    call.respond(HttpStatusCode.BadRequest, ApiResponse<Unit>(false, error = "Invalid walk payload", code = "INVALID_WALK"))
                     return@post
                 }
 

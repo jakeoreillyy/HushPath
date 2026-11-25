@@ -28,16 +28,20 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientShareWalkRequest
 import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.api.SESSION_EXPIRED
 import ie.hushpath.app.data.db.WalkHistoryEntity
 import ie.hushpath.app.data.repository.HushPathRepository
 import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.PlanViewModel
+import ie.hushpath.app.ui.plan.RouteCompareUiState
 import ie.hushpath.app.ui.theme.HushPathTheme
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Date
 
 private const val WALK_MAP_ZOOM = 15f
+
+private enum class ShareState { IDLE, SENDING, SHARED, FAILED, SESSION_EXPIRED }
 
 @Composable
 fun ActiveWalkScreen(
@@ -49,7 +53,16 @@ fun ActiveWalkScreen(
     val scope = rememberCoroutineScope()
     val uiState by activeWalkViewModel.uiState.collectAsState()
     val tripChoices by planViewModel?.choices?.collectAsState() ?: remember { mutableStateOf(null) }
+    val compareState by planViewModel?.compareState?.collectAsState() ?: remember { mutableStateOf(null) }
     val tripDestination = tripChoices?.destination
+
+    val comparison = (compareState as? RouteCompareUiState.Success)?.comparison
+    val summary = tripChoices?.let { choices -> comparison?.let { buildWalkSummary(choices, it) } }
+    val walkName = tripDestination ?: stringResource(R.string.walk_unnamed)
+    val startName = stringResource(R.string.walk_current_location)
+    var shareState by remember { mutableStateOf(ShareState.IDLE) }
+    // Only signed-in users have a token, so guests never see the share button.
+    val canShare = HushPathApiClient.instance.authToken != null
 
     LaunchedEffect(tripDestination) {
         activeWalkViewModel.updateRouteInfo(tripDestination)
@@ -63,16 +76,20 @@ fun ActiveWalkScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            // Stops the map and buttons at the system navigation bar.
             .navigationBarsPadding()
     ) {
         val cameraPositionState = rememberCameraPositionState {
             position = CameraPosition.fromLatLngZoom(DublinCityCentre, WALK_MAP_ZOOM)
         }
+        // Height of the stats cards and buttons, measured so the map's own controls
+        // (Google logo, which the Maps terms require to stay visible) sit above them.
         val density = LocalDensity.current
         var bottomPanelHeight by remember { mutableStateOf(0.dp) }
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
+            // Plus the 20.dp screen padding below the panel and a small gap above it.
             contentPadding = PaddingValues(bottom = bottomPanelHeight + 28.dp),
             uiSettings = MapUiSettings(zoomControlsEnabled = false),
             mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM
@@ -84,6 +101,7 @@ fun ActiveWalkScreen(
             is ActiveWalkUiState.Active -> Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Keeps the cards clear of the status bar and any display cutout.
                     .safeDrawingPadding()
                     .padding(20.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -190,9 +208,7 @@ fun ActiveWalkScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    var isShared by remember { mutableStateOf(false) }
-
-                    if (isShared) {
+                    if (shareState == ShareState.SHARED) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -205,21 +221,43 @@ fun ActiveWalkScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                    } else {
+                    } else if (shareState == ShareState.SESSION_EXPIRED) {
+                        // No retry button: sharing can't work again until the user logs in.
+                        Text(
+                            text = stringResource(R.string.error_session_expired),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    } else if (canShare && summary != null) {
+                        if (shareState == ShareState.FAILED) {
+                            Text(
+                                text = stringResource(R.string.walk_share_failed),
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
                         OutlinedButton(
                             onClick = {
-                                isShared = true
+                                shareState = ShareState.SENDING
                                 scope.launch {
-                                    HushPathApiClient.instance.shareWalk(
+                                    val response = HushPathApiClient.instance.shareWalk(
                                         ClientShareWalkRequest(
-                                            destination = tripDestination ?: "Dublin City Centre",
-                                            distanceKm = 1.2f,
-                                            durationMinutes = 15,
-                                            sensoryTags = "Avoid Steps, Lit Streets"
+                                            destination = walkName,
+                                            distanceKm = summary.distanceKm,
+                                            durationMinutes = summary.durationMinutes,
+                                            sensoryTags = summary.sensoryTags
                                         )
                                     )
+                                    shareState = when {
+                                        response.success -> ShareState.SHARED
+                                        response.code == SESSION_EXPIRED -> ShareState.SESSION_EXPIRED
+                                        else -> ShareState.FAILED
+                                    }
                                 }
                             },
+                            enabled = shareState != ShareState.SENDING,
                             modifier = Modifier.fillMaxWidth().height(48.dp).padding(bottom = 8.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -285,20 +323,24 @@ fun ActiveWalkScreen(
                 TextButton(
                     onClick = {
                         showConfirmDialog = false
+                        // Navigate only after saving: leaving the screen would cancel this scope mid-insert.
                         scope.launch {
-                            HushPathRepository.getInstance(context).insertWalk(
-                                WalkHistoryEntity(
-                                    userId = "local_user",
-                                    startLocation = "Current Location",
-                                    destination = tripDestination ?: "Dublin City Centre",
-                                    distanceKm = 1.2f,
-                                    durationMinutes = 15,
-                                    sensoryTags = "Avoid Steps, Lit Streets",
-                                    timestamp = System.currentTimeMillis()
+                            summary?.let {
+                                HushPathRepository.getInstance(context).insertWalk(
+                                    WalkHistoryEntity(
+                                        userId = "local_user",
+                                        startLocation = startName,
+                                        destination = walkName,
+                                        distanceKm = it.distanceKm,
+                                        durationMinutes = it.durationMinutes,
+                                        sensoryTags = it.sensoryTags,
+                                        timestamp = System.currentTimeMillis(),
+                                        score = it.score
+                                    )
                                 )
-                            )
+                            }
+                            onStopWalk()
                         }
-                        onStopWalk()
                     }
                 ) {
                     Text(
@@ -320,6 +362,7 @@ private fun WeatherCondition.labelRes(): Int = when (this) {
     WeatherCondition.RAIN -> R.string.weather_rain_at
 }
 
+// Formats a time in the app language, following the phone's 12/24-hour setting.
 @Composable
 private fun formatTime(epochMillis: Long): String =
     DateFormat.getTimeFormat(LocalContext.current).format(Date(epochMillis))

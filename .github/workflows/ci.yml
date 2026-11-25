@@ -55,6 +55,12 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./gradlew assembleDebugAndroidTest
 
+      # The backend is a separate module that none of the steps above build.
+      # It doesn't depend on the app, so it runs even if the app build failed.
+      - name: Backend tests
+        if: ${{ !cancelled() }}
+        run: ./gradlew :backend:test
+
       - name: Upload test and lint reports
         if: ${{ failure() }} # Only run when something above failed
         uses: actions/upload-artifact@v7 # Attach files to the run page as a download
@@ -63,6 +69,8 @@ jobs:
           path: |
             app/build/reports/
             app/build/test-results/
+            backend/build/reports/
+            backend/build/test-results/
           if-no-files-found: ignore # No error if there are no reports
           retention-days: 7 # GitHub deletes the download after 7 days
 

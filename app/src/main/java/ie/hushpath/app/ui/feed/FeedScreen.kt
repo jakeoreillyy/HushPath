@@ -1,6 +1,7 @@
 package ie.hushpath.app.ui.feed
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,18 +21,22 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.data.api.ClientSharedWalkDto
 import ie.hushpath.app.ui.theme.HushPathTheme
+import ie.hushpath.app.ui.walk.decodeSensoryTags
 
 sealed interface FeedUiState {
     data object Guest : FeedUiState
+    // The login expired, so the user has to log in again before anything loads.
+    data object SessionExpired : FeedUiState
     data object Loading : FeedUiState
     data object Empty : FeedUiState
     data class Success(val walks: List<ClientSharedWalkDto>) : FeedUiState
+    data object Error : FeedUiState
 }
 
 private val SampleFeed = FeedUiState.Success(
     walks = listOf(
-        ClientSharedWalkDto(1, "1", "Bob", "Grand Canal Dock", 2.1f, 25, "Avoid Steps", System.currentTimeMillis() - 3600000),
-        ClientSharedWalkDto(2, "2", "Sarah", "Phoenix Park Loop", 4.5f, 52, "Lit Streets, Prefer Parks", System.currentTimeMillis() - 86400000)
+        ClientSharedWalkDto(1, "1", "Bob", "Grand Canal Dock", 2.1f, 25, "AVOID_STEPS", System.currentTimeMillis() - 3600000),
+        ClientSharedWalkDto(2, "2", "Sarah", "Phoenix Park Loop", 4.5f, 52, "LIT_STREETS,PREFER_PARKS", System.currentTimeMillis() - 86400000)
     )
 )
 
@@ -41,17 +47,14 @@ fun FeedScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
-        viewModel.loadFeed()
-    }
-
-    FeedContent(state = state, onNavigateToLogin = onNavigateToLogin)
+    FeedContent(state = state, onNavigateToLogin = onNavigateToLogin, onRetry = viewModel::loadFeed)
 }
 
 @Composable
 fun FeedContent(
     state: FeedUiState = SampleFeed,
-    onNavigateToLogin: () -> Unit = {}
+    onNavigateToLogin: () -> Unit = {},
+    onRetry: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -73,7 +76,8 @@ fun FeedContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             when (state) {
-                is FeedUiState.Guest -> GuestFeedCard(onNavigateToLogin = onNavigateToLogin)
+                is FeedUiState.Guest -> GuestFeedCard(R.string.guest_community_guard, onNavigateToLogin)
+                is FeedUiState.SessionExpired -> GuestFeedCard(R.string.error_session_expired, onNavigateToLogin)
                 is FeedUiState.Loading -> Box(
                     modifier = Modifier.fillMaxSize().weight(1f),
                     contentAlignment = Alignment.Center
@@ -96,6 +100,21 @@ fun FeedContent(
                 ) {
                     items(state.walks) { walk ->
                         SharedWalkCard(walk = walk)
+                    }
+                }
+                is FeedUiState.Error -> Column(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.feed_load_error),
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = onRetry, shape = RoundedCornerShape(12.dp)) {
+                        Text(stringResource(R.string.retry_button))
                     }
                 }
             }
@@ -127,7 +146,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "${walk.distanceKm} km · ${walk.durationMinutes} min",
+                        text = stringResource(R.string.feed_distance_duration, walk.distanceKm, walk.durationMinutes),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -137,14 +156,16 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Walked to ${walk.destination}",
+                text = stringResource(R.string.feed_walked_to, walk.destination),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium
             )
             if (walk.sensoryTags.isNotBlank()) {
+                val tags = decodeSensoryTags(walk.sensoryTags)?.map { stringResource(it.label) }?.joinToString(", ")
+                    ?: walk.sensoryTags
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Preferences: ${walk.sensoryTags}",
+                    text = stringResource(R.string.feed_preferences, tags),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -154,7 +175,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
 }
 
 @Composable
-private fun GuestFeedCard(onNavigateToLogin: () -> Unit) {
+private fun GuestFeedCard(@StringRes messageRes: Int, onNavigateToLogin: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -165,7 +186,7 @@ private fun GuestFeedCard(onNavigateToLogin: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.guest_community_guard),
+                text = stringResource(messageRes),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )

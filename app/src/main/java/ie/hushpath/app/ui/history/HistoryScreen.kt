@@ -21,7 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
-data class WalkItem(val dayLabel: String, val routeTitle: String, val score: Int)
+data class WalkItem(val dayLabel: String, val routeTitle: String, val score: Int?)
 
 sealed interface HistoryUiState {
     data object Empty : HistoryUiState
@@ -65,6 +65,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // Keeps the title and list clear of the system bars and any display cutout.
                 .safeDrawingPadding()
                 .padding(24.dp)
         ) {
@@ -130,6 +131,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
+                                            // Bar track: takes the remaining height, bar grows from the bottom
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -194,7 +196,8 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Surface(
+                                // Walks saved before scores were recorded have none to show.
+                                if (walk.score != null) Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {

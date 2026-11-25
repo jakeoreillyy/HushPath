@@ -4,6 +4,15 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+// Adds the route score to saved walks without wiping the user's existing data.
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE walk_history ADD COLUMN score INTEGER")
+    }
+}
 
 @Database(
     entities = [
@@ -14,7 +23,7 @@ import androidx.room.RoomDatabase
         FriendEntity::class,
         SharedWalkEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class HushPathDatabase : RoomDatabase() {
@@ -34,7 +43,7 @@ abstract class HushPathDatabase : RoomDatabase() {
                     context.applicationContext,
                     HushPathDatabase::class.java,
                     "hushpath_database"
-                ).fallbackToDestructiveMigration().build()
+                ).addMigrations(MIGRATION_2_3).fallbackToDestructiveMigration().build()
                 INSTANCE = instance
                 instance
             }

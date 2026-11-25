@@ -116,6 +116,7 @@ fun AppNavHost() {
     }
 }
 
+// Clears login/create_account off the back stack so Back from Home exits the app.
 private fun NavHostController.navigateToHome() {
     navigate(Routes.HOME) {
         popUpTo(Routes.LOGIN) { inclusive = true }
