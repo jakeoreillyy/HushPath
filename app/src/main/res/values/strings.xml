@@ -128,9 +128,14 @@
     <string name="walk_share_failed">Couldn\'t share your walk. Please try again.</string>
     <string name="walk_unnamed">Unnamed walk</string>
     <string name="walk_current_location">Current location</string>
+    <string name="friends_load_error">Couldn\'t load your friends. Check your connection and try again.</string>
+    <string name="feed_load_error">Couldn\'t load friend activity. Check your connection and try again.</string>
+    <string name="retry_button">Try again</string>
+    <string name="friend_request_sent">Friend request sent</string>
+    <string name="friend_request_accepted">Friend request accepted</string>
+    <string name="friend_action_failed">Something went wrong. Please try again.</string>
 
     <string name="error_fill_all_fields">Please fill in all required fields</string>
     <string name="error_passwords_mismatch">Passwords do not match</string>
-    <string name="error_invalid_credentials">Invalid email or password</string>
-    <string name="error_registration_failed">Registration failed</string>
+    <string name="error_server_unreachable">Couldn\'t reach HushPath. Check your connection and try again.</string>
 </resources>

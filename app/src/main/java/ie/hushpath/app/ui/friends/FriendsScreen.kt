@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,15 +30,15 @@ fun FriendsScreen(
     onNavigateToLogin: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(Unit) {
-        viewModel.loadFriends()
-    }
+    val message by viewModel.message.collectAsStateWithLifecycle()
 
     FriendsContent(
         state = state,
+        message = message,
+        onMessageShown = viewModel::messageShown,
         onSendRequest = viewModel::sendRequest,
         onAcceptRequest = viewModel::acceptRequest,
+        onRetry = viewModel::loadFriends,
         onNavigateToLogin = onNavigateToLogin
     )
 }
@@ -45,69 +46,62 @@ fun FriendsScreen(
 @Composable
 fun FriendsContent(
     state: FriendsUiState = SampleFriendsState,
+    message: FriendsMessage? = null,
+    onMessageShown: () -> Unit = {},
     onSendRequest: (String) -> Unit = {},
     onAcceptRequest: (String) -> Unit = {},
+    onRetry: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val sentText = stringResource(R.string.friend_request_sent)
+    val acceptedText = stringResource(R.string.friend_request_accepted)
+    val failedText = stringResource(R.string.friend_action_failed)
+    LaunchedEffect(message) {
+        val text = when (message) {
+            null -> return@LaunchedEffect
+            FriendsMessage.RequestSent -> sentText
+            FriendsMessage.RequestAccepted -> acceptedText
+            is FriendsMessage.Failed -> message.reason ?: failedText
+        }
+        // Clear after showing: clearing first would restart this effect and cancel the snackbar.
+        snackbarHostState.showSnackbar(text)
+        onMessageShown()
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(24.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.friends_title),
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(24.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.friends_title),
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            when (state) {
-                is FriendsUiState.Guest -> GuestGuardCard(onNavigateToLogin = onNavigateToLogin)
-                is FriendsUiState.Loading -> Box(
-                    modifier = Modifier.fillMaxSize().weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-                is FriendsUiState.Empty -> Column(
-                    modifier = Modifier.fillMaxSize().weight(1f)
-                ) {
-                    AddFriendHeader(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        onSend = {
-                            if (searchQuery.isNotBlank()) {
-                                onSendRequest(searchQuery.trim())
-                                searchQuery = ""
-                            }
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Box(
+                when (state) {
+                    is FriendsUiState.Guest -> GuestGuardCard(onNavigateToLogin = onNavigateToLogin)
+                    is FriendsUiState.Loading -> Box(
                         modifier = Modifier.fillMaxSize().weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = stringResource(R.string.no_friends_yet),
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        CircularProgressIndicator()
                     }
-                }
-                is FriendsUiState.Success -> LazyColumn(
-                    modifier = Modifier.fillMaxSize().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    item {
+                    is FriendsUiState.Empty -> Column(
+                        modifier = Modifier.fillMaxSize().weight(1f)
+                    ) {
                         AddFriendHeader(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
@@ -118,56 +112,97 @@ fun FriendsContent(
                                 }
                             }
                         )
-                    }
-
-                    if (state.pendingRequests.isNotEmpty()) {
-                        item {
+                        Spacer(modifier = Modifier.height(32.dp))
+                        Box(
+                            modifier = Modifier.fillMaxSize().weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = stringResource(R.string.pending_requests_label),
+                                text = stringResource(R.string.no_friends_yet),
+                                fontSize = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    is FriendsUiState.Success -> LazyColumn(
+                        modifier = Modifier.fillMaxSize().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        item {
+                            AddFriendHeader(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                onSend = {
+                                    if (searchQuery.isNotBlank()) {
+                                        onSendRequest(searchQuery.trim())
+                                        searchQuery = ""
+                                    }
+                                }
+                            )
+                        }
+
+                        if (state.pendingRequests.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.pending_requests_label),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            items(state.pendingRequests) { request ->
+                                PendingRequestCard(
+                                    friend = request,
+                                    onAccept = { onAcceptRequest(request.id) }
+                                )
+                            }
+                        }
+
+                        item {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.my_friends_label),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        items(state.pendingRequests) { request ->
-                            PendingRequestCard(
-                                friend = request,
-                                onAccept = { onAcceptRequest(request.id) }
-                            )
+
+                        if (state.acceptedFriends.isEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.no_friends_yet),
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            items(state.acceptedFriends) { friend ->
+                                FriendCard(friend = friend)
+                            }
                         }
                     }
-
-                    item {
-                        Spacer(modifier = Modifier.height(8.dp))
+                    is FriendsUiState.Error -> Column(
+                        modifier = Modifier.fillMaxSize().weight(1f),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(
-                            text = stringResource(R.string.my_friends_label),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            text = stringResource(R.string.friends_load_error),
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
                         )
-                    }
-
-                    if (state.acceptedFriends.isEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.no_friends_yet),
-                                fontSize = 15.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        items(state.acceptedFriends) { friend ->
-                            FriendCard(friend = friend)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(onClick = onRetry, shape = RoundedCornerShape(12.dp)) {
+                            Text(stringResource(R.string.retry_button))
                         }
                     }
-                }
-                is FriendsUiState.Error -> Box(
-                    modifier = Modifier.fillMaxSize().weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = state.message, color = MaterialTheme.colorScheme.error)
                 }
             }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
+            )
         }
     }
 }

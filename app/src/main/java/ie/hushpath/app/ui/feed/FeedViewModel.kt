@@ -2,11 +2,22 @@ package ie.hushpath.app.ui.feed
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ie.hushpath.app.data.api.ClientApiResponse
+import ie.hushpath.app.data.api.ClientSharedWalkDto
 import ie.hushpath.app.data.api.HushPathApiClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+internal fun feedStateFrom(response: ClientApiResponse<List<ClientSharedWalkDto>>): FeedUiState {
+    val walks = response.data
+    return when {
+        !response.success || walks == null -> FeedUiState.Error
+        walks.isEmpty() -> FeedUiState.Empty
+        else -> FeedUiState.Success(walks)
+    }
+}
 
 class FeedViewModel(
     private val apiClient: HushPathApiClient = HushPathApiClient.instance,
@@ -33,21 +44,7 @@ class FeedViewModel(
 
         viewModelScope.launch {
             _uiState.value = FeedUiState.Loading
-            try {
-                val response = apiClient.getWalkFeed()
-                if (response.success && response.data != null) {
-                    val walks = response.data
-                    _uiState.value = if (walks.isEmpty()) {
-                        FeedUiState.Empty
-                    } else {
-                        FeedUiState.Success(walks)
-                    }
-                } else {
-                    _uiState.value = FeedUiState.Empty
-                }
-            } catch (_: Exception) {
-                _uiState.value = FeedUiState.Empty
-            }
+            _uiState.value = feedStateFrom(apiClient.getWalkFeed())
         }
     }
 }

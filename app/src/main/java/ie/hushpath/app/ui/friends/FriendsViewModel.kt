@@ -2,6 +2,7 @@ package ie.hushpath.app.ui.friends
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ie.hushpath.app.data.api.ClientApiResponse
 import ie.hushpath.app.data.api.ClientFriendDto
 import ie.hushpath.app.data.api.HushPathApiClient
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,8 +18,28 @@ sealed interface FriendsUiState {
         val acceptedFriends: List<ClientFriendDto>,
         val pendingRequests: List<ClientFriendDto>
     ) : FriendsUiState
-    data class Error(val message: String) : FriendsUiState
+    data object Error : FriendsUiState
 }
+
+// One-off result of adding or accepting a friend, shown to the user once.
+sealed interface FriendsMessage {
+    data object RequestSent : FriendsMessage
+    data object RequestAccepted : FriendsMessage
+    // reason is the server's explanation (e.g. "User not found"), or null when there is none.
+    data class Failed(val reason: String?) : FriendsMessage
+}
+
+internal fun friendsStateFrom(response: ClientApiResponse<List<ClientFriendDto>>): FriendsUiState {
+    val friends = response.data
+    if (!response.success || friends == null) return FriendsUiState.Error
+
+    val accepted = friends.filter { it.status == "ACCEPTED" }
+    val pending = friends.filter { it.status == "PENDING" }
+    return if (accepted.isEmpty() && pending.isEmpty()) FriendsUiState.Empty else FriendsUiState.Success(accepted, pending)
+}
+
+internal fun friendsMessageFrom(response: ClientApiResponse<String>, onSuccess: FriendsMessage): FriendsMessage =
+    if (response.success) onSuccess else FriendsMessage.Failed(response.error)
 
 class FriendsViewModel(
     private val apiClient: HushPathApiClient = HushPathApiClient.instance,
@@ -33,6 +54,9 @@ class FriendsViewModel(
     )
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
 
+    private val _message = MutableStateFlow<FriendsMessage?>(null)
+    val message: StateFlow<FriendsMessage?> = _message.asStateFlow()
+
     init {
         loadFriends()
     }
@@ -45,42 +69,26 @@ class FriendsViewModel(
 
         viewModelScope.launch {
             _uiState.value = FriendsUiState.Loading
-            try {
-                val response = apiClient.getFriends()
-                if (response.success && response.data != null) {
-                    val friends = response.data
-                    val accepted = friends.filter { it.status == "ACCEPTED" }
-                    val pending = friends.filter { it.status == "PENDING" }
-
-                    _uiState.value = if (accepted.isEmpty() && pending.isEmpty()) {
-                        FriendsUiState.Empty
-                    } else {
-                        FriendsUiState.Success(accepted, pending)
-                    }
-                } else {
-                    _uiState.value = FriendsUiState.Empty
-                }
-            } catch (_: Exception) {
-                _uiState.value = FriendsUiState.Empty
-            }
+            _uiState.value = friendsStateFrom(apiClient.getFriends())
         }
     }
 
-    fun sendRequest(target: String) {
-        viewModelScope.launch {
-            try {
-                apiClient.sendFriendRequest(target)
-                loadFriends()
-            } catch (_: Exception) { }
-        }
+    fun sendRequest(target: String) =
+        runAction(FriendsMessage.RequestSent) { apiClient.sendFriendRequest(target) }
+
+    fun acceptRequest(friendId: String) =
+        runAction(FriendsMessage.RequestAccepted) { apiClient.acceptFriendRequest(friendId) }
+
+    fun messageShown() {
+        _message.value = null
     }
 
-    fun acceptRequest(friendId: String) {
+    private fun runAction(onSuccess: FriendsMessage, call: suspend () -> ClientApiResponse<String>) {
         viewModelScope.launch {
-            try {
-                apiClient.acceptFriendRequest(friendId)
-                loadFriends()
-            } catch (_: Exception) { }
+            val result = friendsMessageFrom(call(), onSuccess)
+            _message.value = result
+            // The list only needs refreshing when the change actually went through.
+            if (result !is FriendsMessage.Failed) loadFriends()
         }
     }
 }

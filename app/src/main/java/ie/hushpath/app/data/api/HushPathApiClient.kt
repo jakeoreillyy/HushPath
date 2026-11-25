@@ -7,6 +7,8 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -87,18 +89,20 @@ class HushPathApiClient(var baseUrl: String = "http://10.0.2.2:8080") {
             urlsToTry.add(baseUrl.replace("127.0.0.1", "localhost"))
         }
 
-        var lastResponse: ClientApiResponse<T>? = null
+        // Only a host that can't be reached falls through to the next one. Once the server answers,
+        // its reply (including a refusal such as "User not found") is the result.
         for (url in urlsToTry.distinct()) {
-            val response = runCatching { call(url) }
-                .getOrElse { ClientApiResponse(false, error = it.message) }
-
-            if (response.success) {
-                this.baseUrl = url
-                return response
+            val response = try {
+                call(url)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed try
+                continue
             }
-            lastResponse = response
+            this.baseUrl = url
+            return response
         }
-        return lastResponse ?: ClientApiResponse(false, error = "Connection failed")
+        // No server reply: error stays null so each screen shows its own translated message, not exception text.
+        return ClientApiResponse(false)
     }
 
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {

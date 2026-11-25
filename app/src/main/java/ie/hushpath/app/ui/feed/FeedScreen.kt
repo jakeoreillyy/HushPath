@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,6 +27,7 @@ sealed interface FeedUiState {
     data object Loading : FeedUiState
     data object Empty : FeedUiState
     data class Success(val walks: List<ClientSharedWalkDto>) : FeedUiState
+    data object Error : FeedUiState
 }
 
 private val SampleFeed = FeedUiState.Success(
@@ -42,17 +44,14 @@ fun FeedScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
-        viewModel.loadFeed()
-    }
-
-    FeedContent(state = state, onNavigateToLogin = onNavigateToLogin)
+    FeedContent(state = state, onNavigateToLogin = onNavigateToLogin, onRetry = viewModel::loadFeed)
 }
 
 @Composable
 fun FeedContent(
     state: FeedUiState = SampleFeed,
-    onNavigateToLogin: () -> Unit = {}
+    onNavigateToLogin: () -> Unit = {},
+    onRetry: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -97,6 +96,21 @@ fun FeedContent(
                 ) {
                     items(state.walks) { walk ->
                         SharedWalkCard(walk = walk)
+                    }
+                }
+                is FeedUiState.Error -> Column(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.feed_load_error),
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = onRetry, shape = RoundedCornerShape(12.dp)) {
+                        Text(stringResource(R.string.retry_button))
                     }
                 }
             }

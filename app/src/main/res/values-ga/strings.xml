@@ -127,9 +127,14 @@
     <string name="walk_share_failed">Níorbh fhéidir do shiúlóid a roinnt. Bain triail eile as.</string>
     <string name="walk_unnamed">Siúlóid gan ainm</string>
     <string name="walk_current_location">Suíomh reatha</string>
+    <string name="friends_load_error">Níorbh fhéidir do chairde a luchtú. Seiceáil do cheangal agus bain triail eile as.</string>
+    <string name="feed_load_error">Níorbh fhéidir gníomhaíocht do chairde a luchtú. Seiceáil do cheangal agus bain triail eile as.</string>
+    <string name="retry_button">Bain triail eile as</string>
+    <string name="friend_request_sent">Iarratas cairdis seolta</string>
+    <string name="friend_request_accepted">Iarratas cairdis glactha</string>
+    <string name="friend_action_failed">Chuaigh rud éigin amú. Bain triail eile as.</string>
 
     <string name="error_fill_all_fields">Líon isteach gach réimse riachtanach, le do thoil</string>
     <string name="error_passwords_mismatch">Ní thagann na pasfhocail le chéile</string>
-    <string name="error_invalid_credentials">Ríomhphost nó pasfhocal neamhbhailí</string>
-    <string name="error_registration_failed">Chuaigh an clárú amú</string>
+    <string name="error_server_unreachable">Níorbh fhéidir HushPath a shroicheadh. Seiceáil do cheangal agus bain triail eile as.</string>
 </resources>

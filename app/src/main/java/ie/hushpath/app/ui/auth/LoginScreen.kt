@@ -36,7 +36,7 @@ fun LoginScreen(
 
     val scope = rememberCoroutineScope()
     val fillFieldsError = stringResource(R.string.error_fill_all_fields)
-    val invalidCredsError = stringResource(R.string.error_invalid_credentials)
+    val unreachableError = stringResource(R.string.error_server_unreachable)
 
     Box(
         modifier = Modifier
@@ -110,7 +110,7 @@ fun LoginScreen(
                         if (response.success && response.data != null) {
                             onLogin()
                         } else {
-                            errorMessage = response.error ?: invalidCredsError
+                            errorMessage = response.error ?: unreachableError
                         }
                     }
                 },

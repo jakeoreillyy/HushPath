@@ -39,7 +39,7 @@ fun CreateAccountScreen(
     val scope = rememberCoroutineScope()
     val fillFieldsError = stringResource(R.string.error_fill_all_fields)
     val passwordMismatchError = stringResource(R.string.error_passwords_mismatch)
-    val registrationFailedError = stringResource(R.string.error_registration_failed)
+    val unreachableError = stringResource(R.string.error_server_unreachable)
 
     Box(
         modifier = Modifier
@@ -153,7 +153,7 @@ fun CreateAccountScreen(
                         if (response.success && response.data != null) {
                             onCreateAccount()
                         } else {
-                            errorMessage = response.error ?: registrationFailedError
+                            errorMessage = response.error ?: unreachableError
                         }
                     }
                 },
