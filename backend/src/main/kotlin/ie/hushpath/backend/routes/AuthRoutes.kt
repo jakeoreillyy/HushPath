@@ -9,66 +9,97 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.exposed.exceptions.ExposedSQLException
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
+import org.mindrot.jbcrypt.BCrypt
+
+// BCrypt ignores anything past 72 bytes, so longer passwords are rejected.
+private const val MAX_PASSWORD_BYTES = 72
+private const val SQL_STATE_UNIQUE_VIOLATION = "23505"
+
+// BCrypt is slow by design, so it runs off the request threads.
+private suspend fun hashPassword(password: String): String =
+    withContext(Dispatchers.Default) { BCrypt.hashpw(password, BCrypt.gensalt()) }
+
+private suspend fun passwordMatches(password: String, hash: String): Boolean =
+    withContext(Dispatchers.Default) {
+        // A non-BCrypt stored value (e.g. an old plain-text password) counts as a mismatch.
+        runCatching { BCrypt.checkpw(password, hash) }.getOrDefault(false)
+    }
 
 fun Route.authRoutes() {
     route("/auth") {
         post("/register") {
             val request = runCatching { call.receive<AuthRequest>() }.getOrNull()
-            if (request == null || request.email.isBlank() || request.password.isBlank()) {
+            val email = request?.email?.trim()?.lowercase()
+            if (request == null || email.isNullOrBlank() || request.password.isBlank()) {
                 call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Invalid email or password"))
                 return@post
             }
-
-            val existingUser = dbQuery {
-                UsersTable.selectAll().where { UsersTable.email eq request.email.lowercase() }.singleOrNull()
-            }
-
-            if (existingUser != null) {
-                call.respond(HttpStatusCode.Conflict, ApiResponse<AuthResponse>(false, error = "User with this email already exists"))
+            if (request.password.toByteArray().size > MAX_PASSWORD_BYTES) {
+                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Password is too long"))
                 return@post
             }
 
             val userId = UUID.randomUUID().toString()
-            val username = request.username ?: request.email.substringBefore("@")
-            val passwordHash = request.password // Simple hash / password string for demo
+            val username = request.username?.trim()?.takeIf { it.isNotEmpty() } ?: email.substringBefore("@")
+            val passwordHash = hashPassword(request.password)
 
-            dbQuery {
-                UsersTable.insert {
-                    it[id] = userId
-                    it[UsersTable.username] = username
-                    it[email] = request.email.lowercase()
-                    it[UsersTable.passwordHash] = passwordHash
-                    it[createdAt] = System.currentTimeMillis()
+            // The unique email index also catches two simultaneous registrations, which become a 409.
+            val created = try {
+                dbQuery {
+                    val exists = UsersTable.selectAll().where { UsersTable.email eq email }.any()
+                    if (exists) {
+                        false
+                    } else {
+                        UsersTable.insert {
+                            it[id] = userId
+                            it[UsersTable.username] = username
+                            it[UsersTable.email] = email
+                            it[UsersTable.passwordHash] = passwordHash
+                            it[createdAt] = System.currentTimeMillis()
+                        }
+                        true
+                    }
                 }
+            } catch (e: ExposedSQLException) {
+                if (e.sqlState == SQL_STATE_UNIQUE_VIOLATION) false else throw e
             }
 
-            val token = JwtConfig.generateToken(userId, request.email)
-            val userDto = UserDto(id = userId, username = username, email = request.email.lowercase())
+            if (!created) {
+                call.respond(HttpStatusCode.Conflict, ApiResponse<AuthResponse>(false, error = "User with this email already exists"))
+                return@post
+            }
+
+            val token = JwtConfig.generateToken(userId, email)
+            val userDto = UserDto(id = userId, username = username, email = email)
 
             call.respond(HttpStatusCode.Created, ApiResponse(true, data = AuthResponse(token, userDto)))
         }
 
         post("/login") {
             val request = runCatching { call.receive<AuthRequest>() }.getOrNull()
-            if (request == null || request.email.isBlank() || request.password.isBlank()) {
+            val email = request?.email?.trim()?.lowercase()
+            if (request == null || email.isNullOrBlank() || request.password.isBlank() ||
+                request.password.toByteArray().size > MAX_PASSWORD_BYTES) {
                 call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Invalid credentials"))
                 return@post
             }
 
             val userRow = dbQuery {
-                UsersTable.selectAll().where { UsersTable.email eq request.email.lowercase() }.singleOrNull()
+                UsersTable.selectAll().where { UsersTable.email eq email }.singleOrNull()
             }
 
-            if (userRow == null || userRow[UsersTable.passwordHash] != request.password) {
+            if (userRow == null || !passwordMatches(request.password, userRow[UsersTable.passwordHash])) {
                 call.respond(HttpStatusCode.Unauthorized, ApiResponse<AuthResponse>(false, error = "Invalid email or password"))
                 return@post
             }
 
             val userId = userRow[UsersTable.id]
             val username = userRow[UsersTable.username]
-            val email = userRow[UsersTable.email]
 
             val token = JwtConfig.generateToken(userId, email)
             val userDto = UserDto(id = userId, username = username, email = email)

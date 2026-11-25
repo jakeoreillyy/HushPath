@@ -3,14 +3,19 @@ package ie.hushpath.backend.security
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
+import java.security.SecureRandom
+import java.util.Base64
 import java.util.Date
 
 object JwtConfig {
-    private const val secret = "hushpath_jwt_secret_key_2026"
+    // Uses HUSHPATH_JWT_SECRET if set, otherwise a random per-startup secret (so none is stored in source).
+    private val secret: String = System.getenv("HUSHPATH_JWT_SECRET")?.takeIf { it.isNotBlank() }
+        ?: ByteArray(32).also { SecureRandom().nextBytes(it) }.let { Base64.getEncoder().encodeToString(it) }
+
     private const val issuer = "hushpath.ie"
     private const val audience = "hushpath_users"
     const val realm = "HushPath Backend"
-    private const val validityInMs = 36_000_000 * 24 // 24 hours
+    private const val validityInMs = 24L * 60 * 60 * 1000 // 24 hours
 
     private val algorithm = Algorithm.HMAC256(secret)
 
