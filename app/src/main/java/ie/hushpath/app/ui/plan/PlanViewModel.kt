@@ -10,10 +10,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class SavedPlace(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
-    HOME(R.string.saved_place_home, R.drawable.ic_home),
-    WORK(R.string.saved_place_work, R.drawable.ic_work),
-    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe)
+// Fixed Dublin coordinates until users can set their own saved places.
+enum class SavedPlace(
+    @param:StringRes val label: Int,
+    @param:DrawableRes val icon: Int,
+    val point: RoutePoint
+) {
+    HOME(R.string.saved_place_home, R.drawable.ic_home, RoutePoint(53.3331, -6.2489)),
+    WORK(R.string.saved_place_work, R.drawable.ic_work, RoutePoint(53.3438, -6.2546)),
+    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe, RoutePoint(53.3412, -6.2631))
 }
 
 enum class SensoryOption(@param:StringRes val label: Int) {
@@ -30,7 +35,7 @@ const val DEFAULT_DETOUR = 1.5f
 val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
 
 data class TripChoices(
-    val destination: String? = null,
+    val destination: Place? = null,
     val detour: Float = DEFAULT_DETOUR,
     val sensoryOptions: Set<SensoryOption> = emptySet(),
     val route: RouteType = RouteType.QUIET
@@ -60,8 +65,8 @@ class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel(
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
 
     // A new trip starts from the default route, so last trip's choice doesn't carry over.
-    fun chooseDestination(name: String) = updateChoices {
-        it.copy(destination = name, route = TripChoices().route)
+    fun chooseDestination(place: Place) = updateChoices {
+        it.copy(destination = place, route = TripChoices().route)
     }
 
     fun clearDestination() = updateChoices { it.copy(destination = null) }

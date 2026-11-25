@@ -10,6 +10,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private val Trinity = Place("Trinity College", RoutePoint(53.3438, -6.2546))
+private val Work = Place("Work", SavedPlace.WORK.point)
+
 class PlanViewModelTest {
 
     @Test
@@ -47,12 +50,12 @@ class PlanViewModelTest {
     @Test
     fun chooseDestinationResetsRouteToDefault() {
         val viewModel = PlanViewModel(SavedStateHandle())
-        viewModel.chooseDestination("Trinity College")
+        viewModel.chooseDestination(Trinity)
         viewModel.selectRoute(RouteType.SHORTEST)
 
-        viewModel.chooseDestination("Work")
+        viewModel.chooseDestination(Work)
 
-        assertEquals("Work", viewModel.choices.value.destination)
+        assertEquals(Work, viewModel.choices.value.destination)
         assertEquals(RouteType.QUIET, viewModel.choices.value.route)
     }
 
@@ -60,8 +63,8 @@ class PlanViewModelTest {
     fun chooseAndClearDestination() {
         val viewModel = PlanViewModel(SavedStateHandle())
 
-        viewModel.chooseDestination("Trinity College")
-        assertEquals("Trinity College", viewModel.choices.value.destination)
+        viewModel.chooseDestination(Trinity)
+        assertEquals(Trinity, viewModel.choices.value.destination)
 
         viewModel.clearDestination()
         assertNull(viewModel.choices.value.destination)
@@ -92,7 +95,7 @@ class PlanViewModelTest {
         val viewModel = PlanViewModel(SavedStateHandle())
         viewModel.setDetour(1.2f)
         viewModel.setSensoryOption(SensoryOption.LIT_STREETS, selected = true)
-        viewModel.chooseDestination("Work")
+        viewModel.chooseDestination(Work)
 
         viewModel.clearDestination()
 
@@ -104,20 +107,20 @@ class PlanViewModelTest {
     fun choicesAreRestoredFromSavedState() {
         val savedState = SavedStateHandle()
         PlanViewModel(savedState).run {
-            chooseDestination("Work")
+            chooseDestination(Work)
             setSensoryOption(SensoryOption.LIT_STREETS, selected = true)
         }
 
         val restored = PlanViewModel(savedState)
 
-        assertEquals("Work", restored.choices.value.destination)
+        assertEquals(Work, restored.choices.value.destination)
         assertEquals(setOf(SensoryOption.LIT_STREETS), restored.choices.value.sensoryOptions)
     }
 
     @Test
     fun choicesSurviveSerialization() {
         val viewModel = PlanViewModel(SavedStateHandle())
-        viewModel.chooseDestination("Work")
+        viewModel.chooseDestination(Work)
         viewModel.setDetour(1.2f)
         viewModel.setSensoryOption(SensoryOption.LIT_STREETS, selected = true)
         viewModel.setSensoryOption(SensoryOption.AVOID_BUSY, selected = true)

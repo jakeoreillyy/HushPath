@@ -35,7 +35,6 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.Dash
 import com.google.android.gms.maps.model.Gap
-import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
@@ -45,6 +44,7 @@ import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.RouteResult
 import ie.hushpath.app.ui.plan.SampleRouteComparison
 import ie.hushpath.app.ui.theme.HushPathTheme
@@ -67,8 +67,8 @@ fun RouteMap(
     val quietColor = MaterialTheme.colorScheme.primary
     val shortestColor = MaterialTheme.colorScheme.secondary
     val density = LocalDensity.current
-    val quietPoints = quiet.path.map { LatLng(it.lat, it.lng) }
-    val shortestPoints = shortest.path.map { LatLng(it.lat, it.lng) }
+    val quietPoints = quiet.path.map { it.toLatLng() }
+    val shortestPoints = shortest.path.map { it.toLatLng() }
     val bounds = (quietPoints + shortestPoints).takeIf { it.isNotEmpty() }
         ?.let { points -> LatLngBounds.builder().apply { points.forEach(::include) }.build() }
     // Start over the routes so the map doesn't show the whole world before onMapLoaded fits them.

@@ -31,6 +31,7 @@ import ie.hushpath.app.data.api.HushPathApiClient
 import ie.hushpath.app.data.api.SESSION_EXPIRED
 import ie.hushpath.app.data.db.WalkHistoryEntity
 import ie.hushpath.app.data.repository.HushPathRepository
+import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
@@ -54,7 +55,7 @@ fun ActiveWalkScreen(
     val uiState by activeWalkViewModel.uiState.collectAsState()
     val tripChoices by planViewModel?.choices?.collectAsState() ?: remember { mutableStateOf(null) }
     val compareState by planViewModel?.compareState?.collectAsState() ?: remember { mutableStateOf(null) }
-    val tripDestination = tripChoices?.destination
+    val tripDestination = tripChoices?.destination?.name
 
     val comparison = (compareState as? RouteCompareUiState.Success)?.comparison
     val summary = tripChoices?.let { choices -> comparison?.let { buildWalkSummary(choices, it) } }
@@ -80,7 +81,7 @@ fun ActiveWalkScreen(
             .navigationBarsPadding()
     ) {
         val cameraPositionState = rememberCameraPositionState {
-            position = CameraPosition.fromLatLngZoom(DublinCityCentre, WALK_MAP_ZOOM)
+            position = CameraPosition.fromLatLngZoom(DublinCityCentre.toLatLng(), WALK_MAP_ZOOM)
         }
         // Height of the stats cards and buttons, measured so the map's own controls
         // (Google logo, which the Maps terms require to stay visible) sit above them.

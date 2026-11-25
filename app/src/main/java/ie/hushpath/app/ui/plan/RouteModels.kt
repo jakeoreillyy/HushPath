@@ -1,14 +1,18 @@
 package ie.hushpath.app.ui.plan
 
-import com.google.android.gms.maps.model.LatLng
+import java.io.Serializable
 import kotlin.math.roundToInt
 
+/** A map-provider-neutral coordinate. Convert to the map SDK's type only in map composables. */
+data class RoutePoint(val lat: Double, val lng: Double) : Serializable
+
 /** Default map centre, shared by the home and active-walk maps. */
-val DublinCityCentre = LatLng(53.3498, -6.2603)
+val DublinCityCentre = RoutePoint(53.3498, -6.2603)
+
+/** A place the user can walk to. [point] is null for a typed name no search has located yet. */
+data class Place(val name: String, val point: RoutePoint?) : Serializable
 
 enum class RouteType { QUIET, SHORTEST }
-
-data class RoutePoint(val lat: Double, val lng: Double)
 
 sealed interface RouteReason {
     data class AvoidsWorksZones(val count: Int) : RouteReason

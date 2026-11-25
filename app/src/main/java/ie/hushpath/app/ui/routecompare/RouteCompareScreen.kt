@@ -69,7 +69,7 @@ fun RouteCompareScreen(
     val compareState by viewModel.compareState.collectAsStateWithLifecycle()
 
     RouteCompareScreenContent(
-        destination = choices.destination,
+        destination = choices.destination?.name,
         state = compareState,
         selectedRoute = choices.route,
         onBack = onBack,

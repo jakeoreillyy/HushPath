@@ -81,8 +81,10 @@ import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.DEFAULT_DETOUR
 import ie.hushpath.app.ui.plan.DublinCityCentre
+import ie.hushpath.app.ui.plan.Place
 import ie.hushpath.app.ui.plan.PlanUiState
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteEstimate
@@ -130,7 +132,7 @@ fun HomeScreen(
 private fun HomeContent(
     uiState: PlanUiState,
     choices: TripChoices,
-    onChooseDestination: (String) -> Unit,
+    onChooseDestination: (Place) -> Unit,
     onClearDestination: () -> Unit,
     onDetourChange: (Float) -> Unit,
     onSensoryOptionChange: (SensoryOption, Boolean) -> Unit,
@@ -183,17 +185,18 @@ private fun HomeContent(
                     onSearch = {
                         if (query.isNotBlank()) {
                             focusManager.clearFocus()
-                            onChooseDestination(query.trim())
+                            // No place search yet, so a typed name has no location.
+                            onChooseDestination(Place(name = query.trim(), point = null))
                         }
                     },
                     onSavedPlaceClick = { place ->
                         focusManager.clearFocus()
-                        onChooseDestination(resources.getString(place.label))
+                        onChooseDestination(Place(resources.getString(place.label), place.point))
                     }
                 )
             } else {
                 RouteOptionsSection(
-                    destination = destination,
+                    destination = destination.name,
                     onClearDestination = onClearDestination,
                     estimate = success?.estimate,
                     detour = choices.detour,
@@ -221,7 +224,7 @@ private fun HomeNavChip(label: String, onClick: () -> Unit) {
 @Composable
 private fun HomeMap(bottomPadding: Dp) {
     val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(DublinCityCentre, CITY_ZOOM)
+        position = CameraPosition.fromLatLngZoom(DublinCityCentre.toLatLng(), CITY_ZOOM)
     }
 
     GoogleMap(
