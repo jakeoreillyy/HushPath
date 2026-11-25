@@ -11,6 +11,8 @@ const val SESSION_EXPIRED = "SESSION_EXPIRED"
 fun errorMessageRes(code: String?): Int? = when (code) {
     "INVALID_INPUT" -> R.string.error_fill_all_fields
     "PASSWORD_TOO_LONG" -> R.string.error_password_too_long
+    "EMAIL_TOO_LONG" -> R.string.error_email_too_long
+    "USERNAME_TOO_LONG" -> R.string.error_username_too_long
     "EMAIL_TAKEN" -> R.string.error_email_taken
     "INVALID_CREDENTIALS" -> R.string.error_invalid_credentials
     "NOT_FOUND" -> R.string.friend_error_not_found

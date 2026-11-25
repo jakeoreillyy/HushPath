@@ -1,6 +1,8 @@
 package ie.hushpath.backend.routes
 
 import ie.hushpath.backend.db.DatabaseFactory.dbQuery
+import ie.hushpath.backend.db.MAX_EMAIL_LENGTH
+import ie.hushpath.backend.db.MAX_USERNAME_LENGTH
 import ie.hushpath.backend.db.UsersTable
 import ie.hushpath.backend.models.*
 import ie.hushpath.backend.security.JwtConfig
@@ -43,9 +45,20 @@ fun Route.authRoutes() {
                 call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Password is too long", code = "PASSWORD_TOO_LONG"))
                 return@post
             }
+            // Longer values don't fit the columns and would fail as a database error (a 500).
+            if (email.length > MAX_EMAIL_LENGTH) {
+                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Email is too long", code = "EMAIL_TOO_LONG"))
+                return@post
+            }
+            val chosenUsername = request.username?.trim()?.takeIf { it.isNotEmpty() }
+            if (chosenUsername != null && chosenUsername.length > MAX_USERNAME_LENGTH) {
+                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Username is too long", code = "USERNAME_TOO_LONG"))
+                return@post
+            }
 
             val userId = UUID.randomUUID().toString()
-            val username = request.username?.trim()?.takeIf { it.isNotEmpty() } ?: email.substringBefore("@")
+            // An email's local part can be longer than a username column, so the fallback is cut to fit.
+            val username = chosenUsername ?: email.substringBefore("@").take(MAX_USERNAME_LENGTH)
             val passwordHash = hashPassword(request.password)
 
             // The unique email index also catches two simultaneous registrations, which become a 409.

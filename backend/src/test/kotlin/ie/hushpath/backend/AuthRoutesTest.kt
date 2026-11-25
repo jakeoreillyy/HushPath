@@ -118,6 +118,32 @@ class AuthRoutesTest {
     }
 
     @Test
+    fun registerRejectsEmailOrUsernameTooLongForTheirColumns() = testApplication {
+        application { module() }
+        val client = jsonClient()
+
+        val longEmail = client.register("a".repeat(250) + "@hushpath.ie", "password123")
+        val longUsername = client.register("alice@hushpath.ie", "password123", "a".repeat(129))
+
+        assertEquals(HttpStatusCode.BadRequest, longEmail.status)
+        assertEquals("EMAIL_TOO_LONG", longEmail.body<ApiResponse<AuthResponse>>().code)
+        assertEquals(HttpStatusCode.BadRequest, longUsername.status)
+        assertEquals("USERNAME_TOO_LONG", longUsername.body<ApiResponse<AuthResponse>>().code)
+        assertEquals(HttpStatusCode.Created, client.register("alice@hushpath.ie", "password123", "a".repeat(128)).status)
+    }
+
+    @Test
+    fun usernameFromALongEmailPrefixIsCutToFit() = testApplication {
+        application { module() }
+        val client = jsonClient()
+
+        val response = client.register("b".repeat(200) + "@hushpath.ie", "password123")
+
+        assertEquals(HttpStatusCode.Created, response.status)
+        assertEquals("b".repeat(128), response.body<ApiResponse<AuthResponse>>().data!!.user.username)
+    }
+
+    @Test
     fun blankUsernameFallsBackToEmailPrefix() = testApplication {
         application { module() }
         val client = jsonClient()

@@ -2,10 +2,16 @@ package ie.hushpath.backend.db
 
 import org.jetbrains.exposed.sql.Table
 
+// Column sizes, shared with the routes so they can reject longer input with a 400 instead of a database error.
+const val MAX_USERNAME_LENGTH = 128
+const val MAX_EMAIL_LENGTH = 256
+const val MAX_DESTINATION_LENGTH = 256
+const val MAX_SENSORY_TAGS_LENGTH = 256
+
 object UsersTable : Table("users") {
     val id = varchar("id", 128)
-    val username = varchar("username", 128)
-    val email = varchar("email", 256).uniqueIndex()
+    val username = varchar("username", MAX_USERNAME_LENGTH)
+    val email = varchar("email", MAX_EMAIL_LENGTH).uniqueIndex()
     val passwordHash = varchar("password_hash", 256)
     val createdAt = long("created_at")
 
@@ -25,10 +31,10 @@ object FriendsTable : Table("friends") {
 object WalksTable : Table("walks") {
     val id = long("id").autoIncrement()
     val userId = varchar("user_id", 128).references(UsersTable.id)
-    val destination = varchar("destination", 256)
+    val destination = varchar("destination", MAX_DESTINATION_LENGTH)
     val distanceKm = float("distance_km")
     val durationMinutes = integer("duration_minutes")
-    val sensoryTags = varchar("sensory_tags", 256)
+    val sensoryTags = varchar("sensory_tags", MAX_SENSORY_TAGS_LENGTH)
     val timestamp = long("timestamp")
 
     override val primaryKey = PrimaryKey(id)

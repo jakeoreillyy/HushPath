@@ -140,6 +140,8 @@
     <string name="error_invalid_credentials">Ríomhphost nó pasfhocal neamhbhailí</string>
     <string name="error_email_taken">Tá cuntas leis an ríomhphost seo ann cheana</string>
     <string name="error_password_too_long">Tá an pasfhocal sin rófhada</string>
+    <string name="error_email_too_long">Tá an seoladh ríomhphoist sin rófhada</string>
+    <string name="error_username_too_long">Tá an t-ainm úsáideora sin rófhada</string>
     <string name="error_session_expired">Tá do sheisiún imithe in éag. Logáil isteach arís.</string>
     <string name="friend_error_not_found">Níor aimsíodh úsáideoir leis an ríomhphost nó ainm úsáideora sin</string>
     <string name="friend_error_ambiguous">Úsáideann roinnt daoine an t-ainm úsáideora sin. Bain triail as a ríomhphost ina ionad.</string>
