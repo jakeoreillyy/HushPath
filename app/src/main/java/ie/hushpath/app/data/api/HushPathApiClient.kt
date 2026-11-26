@@ -102,21 +102,31 @@ class HushPathApiClient(
         crossinline call: suspend (String) -> HttpResponse
     ): ClientApiResponse<T> {
         val sentToken = authToken
-        return try {
-            val response = call(baseUrl)
-            if (authenticated && response.status == HttpStatusCode.Unauthorized) {
-                // The token expired or the server restarted with a new secret; the server sends no body here.
-                // Only drop it if no new login replaced it while this request was in flight.
-                if (authToken == sentToken) authToken = null
-                ClientApiResponse(false, code = SESSION_EXPIRED)
-            } else {
-                response.body()
-            }
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
-            // No server reply: error stays null so each screen shows its own translated message, not exception text.
-            ClientApiResponse(false)
+        val urlsToTry = mutableListOf(baseUrl)
+        if (baseUrl.contains("10.0.2.2")) {
+            urlsToTry.add(baseUrl.replace("10.0.2.2", "127.0.0.1"))
+            urlsToTry.add(baseUrl.replace("10.0.2.2", "localhost"))
+        } else if (baseUrl.contains("127.0.0.1")) {
+            urlsToTry.add(baseUrl.replace("127.0.0.1", "10.0.2.2"))
+            urlsToTry.add(baseUrl.replace("127.0.0.1", "localhost"))
         }
+
+        var lastResult: ClientApiResponse<T>? = null
+        for (url in urlsToTry.distinct()) {
+            try {
+                val response = call(url)
+                if (authenticated && response.status == HttpStatusCode.Unauthorized) {
+                    if (authToken == sentToken) authToken = null
+                    return ClientApiResponse(false, code = SESSION_EXPIRED)
+                } else {
+                    return response.body()
+                }
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
+                lastResult = ClientApiResponse(false)
+            }
+        }
+        return lastResult ?: ClientApiResponse(false)
     }
 
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
