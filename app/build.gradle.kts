@@ -13,6 +13,10 @@ val localProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+// A missing, blank or still-copied-from-the-example key means "no key": routing falls back to mock data.
+val mapsApiKey = localProperties.getProperty("MAPS_API_KEY", "").trim()
+val hasMapsKey = mapsApiKey.isNotEmpty() && !mapsApiKey.startsWith("<")
+
 android {
     namespace = "ie.hushpath.app"
     compileSdk {
@@ -29,8 +33,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Without a key (e.g. on CI) the app still builds; the map just won't load.
-        manifestPlaceholders["MAPS_API_KEY"] =
-            localProperties.getProperty("MAPS_API_KEY", "MISSING_KEY")
+        manifestPlaceholders["MAPS_API_KEY"] = if (hasMapsKey) mapsApiKey else "MISSING_KEY"
+
+        // The same key is used for routing requests; it is empty when there is no real key.
+        buildConfigField("String", "MAPS_API_KEY", "\"${if (hasMapsKey) mapsApiKey else ""}\"")
 
         // The backend address. The default reaches the host machine from the Android emulator;
         // a physical device needs API_BASE_URL in local.properties (e.g. http://192.168.1.20:8080).
