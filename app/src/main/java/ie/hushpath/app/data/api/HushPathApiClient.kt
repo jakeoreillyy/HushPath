@@ -54,6 +54,15 @@ data class ClientSharedWalkDto(
 )
 
 @Serializable
+data class ClientUserPreferencesDto(
+    val avoidSteps: Boolean = true,
+    val litStreets: Boolean = true,
+    val preferParks: Boolean = false,
+    val avoidBusy: Boolean = false,
+    val defaultDetour: Float = 1.5f
+)
+
+@Serializable
 // `code` is a stable identifier for a failure (see ApiErrors.kt), `error` is the server's English text.
 data class ClientApiResponse<T>(
     val success: Boolean,
@@ -75,6 +84,7 @@ class HushPathApiClient(
     }
 ) {
     var authToken: String? = null
+    var currentUser: ClientUserDto? = null
     var isGuest: Boolean = false
 
     companion object {
@@ -84,6 +94,7 @@ class HushPathApiClient(
     // Drops any token from an earlier login in this process, so a guest can't use signed-in features.
     fun continueAsGuest() {
         authToken = null
+        currentUser = null
         isGuest = true
     }
 
@@ -102,21 +113,31 @@ class HushPathApiClient(
         crossinline call: suspend (String) -> HttpResponse
     ): ClientApiResponse<T> {
         val sentToken = authToken
-        return try {
-            val response = call(baseUrl)
-            if (authenticated && response.status == HttpStatusCode.Unauthorized) {
-                // The token expired or the server restarted with a new secret; the server sends no body here.
-                // Only drop it if no new login replaced it while this request was in flight.
-                if (authToken == sentToken) authToken = null
-                ClientApiResponse(false, code = SESSION_EXPIRED)
-            } else {
-                response.body()
-            }
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
-            // No server reply: error stays null so each screen shows its own translated message, not exception text.
-            ClientApiResponse(false)
+        val urlsToTry = mutableListOf(baseUrl)
+        if (baseUrl.contains("10.0.2.2")) {
+            urlsToTry.add(baseUrl.replace("10.0.2.2", "127.0.0.1"))
+            urlsToTry.add(baseUrl.replace("10.0.2.2", "localhost"))
+        } else if (baseUrl.contains("127.0.0.1")) {
+            urlsToTry.add(baseUrl.replace("127.0.0.1", "10.0.2.2"))
+            urlsToTry.add(baseUrl.replace("127.0.0.1", "localhost"))
         }
+
+        var lastResult: ClientApiResponse<T>? = null
+        for (url in urlsToTry.distinct()) {
+            try {
+                val response = call(url)
+                if (authenticated && response.status == HttpStatusCode.Unauthorized) {
+                    if (authToken == sentToken) authToken = null
+                    return ClientApiResponse(false, code = SESSION_EXPIRED)
+                } else {
+                    return response.body()
+                }
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
+                lastResult = ClientApiResponse(false)
+            }
+        }
+        return lastResult ?: ClientApiResponse(false)
     }
 
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
@@ -129,6 +150,7 @@ class HushPathApiClient(
 
         if (response.success && response.data != null) {
             this.authToken = response.data.token
+            this.currentUser = response.data.user
             this.isGuest = false
         }
         return response
@@ -144,9 +166,28 @@ class HushPathApiClient(
 
         if (response.success && response.data != null) {
             this.authToken = response.data.token
+            this.currentUser = response.data.user
             this.isGuest = false
         }
         return response
+    }
+
+    suspend fun getUserPreferences(): ClientApiResponse<ClientUserPreferencesDto> {
+        return safeRequest { url ->
+            client.get("$url/user/preferences") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    suspend fun saveUserPreferences(preferences: ClientUserPreferencesDto): ClientApiResponse<ClientUserPreferencesDto> {
+        return safeRequest { url ->
+            client.put("$url/user/preferences") {
+                contentType(ContentType.Application.Json)
+                authToken?.let { bearerAuth(it) }
+                setBody(preferences)
+            }
+        }
     }
 
     suspend fun getFriends(): ClientApiResponse<List<ClientFriendDto>> {

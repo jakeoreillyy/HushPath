@@ -3,6 +3,7 @@ package ie.hushpath.backend
 import ie.hushpath.backend.db.DatabaseFactory
 import ie.hushpath.backend.routes.authRoutes
 import ie.hushpath.backend.routes.friendRoutes
+import ie.hushpath.backend.routes.userRoutes
 import ie.hushpath.backend.routes.walkRoutes
 import ie.hushpath.backend.security.JwtConfig
 import io.ktor.serialization.kotlinx.json.*
@@ -42,5 +43,6 @@ fun Application.module() {
         authRoutes()
         friendRoutes()
         walkRoutes()
+        userRoutes()
     }
 }

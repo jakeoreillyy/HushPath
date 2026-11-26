@@ -39,3 +39,14 @@ object WalksTable : Table("walks") {
 
     override val primaryKey = PrimaryKey(id)
 }
+
+object UserPreferencesTable : Table("user_preferences") {
+    val userId = varchar("user_id", 128).references(UsersTable.id)
+    val avoidSteps = bool("avoid_steps").default(true)
+    val litStreets = bool("lit_streets").default(true)
+    val preferParks = bool("prefer_parks").default(false)
+    val avoidBusy = bool("avoid_busy").default(false)
+    val defaultDetour = float("default_detour").default(1.5f)
+
+    override val primaryKey = PrimaryKey(userId)
+}

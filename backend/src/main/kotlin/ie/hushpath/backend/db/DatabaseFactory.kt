@@ -16,7 +16,7 @@ object DatabaseFactory {
         val database = Database.connect(jdbcUrl, driverClassName)
 
         transaction(database) {
-            SchemaUtils.create(UsersTable, FriendsTable, WalksTable)
+            SchemaUtils.create(UsersTable, FriendsTable, WalksTable, UserPreferencesTable)
         }
     }
 

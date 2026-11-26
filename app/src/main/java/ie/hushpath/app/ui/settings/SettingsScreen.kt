@@ -91,7 +91,14 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     val signedIn = state.userEmail != null
-                                    TextButton(onClick = if (signedIn) onLogOut else onSignIn) {
+                                    TextButton(onClick = {
+                                        if (signedIn) {
+                                            viewModel.logout()
+                                            onLogOut()
+                                        } else {
+                                            onSignIn()
+                                        }
+                                    }) {
                                         Text(
                                             text = stringResource(if (signedIn) R.string.logout else R.string.login),
                                             color = MaterialTheme.colorScheme.primary,
