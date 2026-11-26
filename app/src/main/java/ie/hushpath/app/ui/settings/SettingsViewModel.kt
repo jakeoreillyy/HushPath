@@ -4,6 +4,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ie.hushpath.app.data.api.ClientUserPreferencesDto
+import ie.hushpath.app.data.api.HushPathApiClient
 import ie.hushpath.app.data.db.UserPreferencesEntity
 import ie.hushpath.app.data.repository.HushPathRepository
 import ie.hushpath.app.ui.plan.SavedPlace
@@ -32,7 +34,8 @@ sealed interface SettingsUiState {
 
 class SettingsViewModel(
     private val repository: HushPathRepository? = null,
-    private val currentUserId: String = "local_user"
+    private val apiClient: HushPathApiClient = HushPathApiClient.instance,
+    private val currentUserId: String = apiClient.currentUser?.id ?: "local_user"
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<SettingsUiState>(
@@ -42,12 +45,13 @@ class SettingsViewModel(
             preferParks = false,
             darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
             savedPlaces = listOf(SavedPlace.HOME, SavedPlace.WORK, SavedPlace.CAFE),
-            userEmail = null
+            userEmail = apiClient.currentUser?.email
         )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
+        // Load preferences from local DB
         repository?.let { repo ->
             viewModelScope.launch {
                 repo.getPreferences(currentUserId).collect { prefs ->
@@ -57,9 +61,30 @@ class SettingsViewModel(
                             _uiState.value = current.copy(
                                 avoidSteps = prefs.avoidSteps,
                                 preferLitStreets = prefs.litStreets,
-                                preferParks = prefs.preferParks
+                                preferParks = prefs.preferParks,
+                                userEmail = apiClient.currentUser?.email
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Fetch preferences from backend if authenticated
+        if (apiClient.authToken != null) {
+            viewModelScope.launch {
+                val response = apiClient.getUserPreferences()
+                if (response.success && response.data != null) {
+                    val prefs = response.data
+                    val current = _uiState.value
+                    if (current is SettingsUiState.Success) {
+                        _uiState.value = current.copy(
+                            avoidSteps = prefs.avoidSteps,
+                            preferLitStreets = prefs.litStreets,
+                            preferParks = prefs.preferParks,
+                            userEmail = apiClient.currentUser?.email
+                        )
+                        savePreferencesToDb(_uiState.value as SettingsUiState.Success)
                     }
                 }
             }
@@ -73,28 +98,55 @@ class SettingsViewModel(
     fun toggleAvoidSteps(value: Boolean) {
         val currentState = _uiState.value
         if (currentState is SettingsUiState.Success) {
-            _uiState.value = currentState.copy(avoidSteps = value)
-            savePreferences(currentState.copy(avoidSteps = value))
+            val newState = currentState.copy(avoidSteps = value)
+            _uiState.value = newState
+            savePreferences(newState)
         }
     }
 
     fun togglePreferLitStreets(value: Boolean) {
         val currentState = _uiState.value
         if (currentState is SettingsUiState.Success) {
-            _uiState.value = currentState.copy(preferLitStreets = value)
-            savePreferences(currentState.copy(preferLitStreets = value))
+            val newState = currentState.copy(preferLitStreets = value)
+            _uiState.value = newState
+            savePreferences(newState)
         }
     }
 
     fun togglePreferParks(value: Boolean) {
         val currentState = _uiState.value
         if (currentState is SettingsUiState.Success) {
-            _uiState.value = currentState.copy(preferParks = value)
-            savePreferences(currentState.copy(preferParks = value))
+            val newState = currentState.copy(preferParks = value)
+            _uiState.value = newState
+            savePreferences(newState)
         }
     }
 
+    fun logout() {
+        apiClient.authToken = null
+        apiClient.currentUser = null
+        apiClient.isGuest = true
+    }
+
     private fun savePreferences(state: SettingsUiState.Success) {
+        savePreferencesToDb(state)
+        // Sync preferences to backend if authenticated
+        if (apiClient.authToken != null) {
+            viewModelScope.launch {
+                apiClient.saveUserPreferences(
+                    ClientUserPreferencesDto(
+                        avoidSteps = state.avoidSteps,
+                        litStreets = state.preferLitStreets,
+                        preferParks = state.preferParks,
+                        avoidBusy = false,
+                        defaultDetour = 1.5f
+                    )
+                )
+            }
+        }
+    }
+
+    private fun savePreferencesToDb(state: SettingsUiState.Success) {
         repository?.let { repo ->
             viewModelScope.launch {
                 repo.savePreferences(

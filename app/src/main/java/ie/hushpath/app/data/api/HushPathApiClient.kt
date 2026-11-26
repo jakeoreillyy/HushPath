@@ -54,6 +54,15 @@ data class ClientSharedWalkDto(
 )
 
 @Serializable
+data class ClientUserPreferencesDto(
+    val avoidSteps: Boolean = true,
+    val litStreets: Boolean = true,
+    val preferParks: Boolean = false,
+    val avoidBusy: Boolean = false,
+    val defaultDetour: Float = 1.5f
+)
+
+@Serializable
 // `code` is a stable identifier for a failure (see ApiErrors.kt), `error` is the server's English text.
 data class ClientApiResponse<T>(
     val success: Boolean,
@@ -75,6 +84,7 @@ class HushPathApiClient(
     }
 ) {
     var authToken: String? = null
+    var currentUser: ClientUserDto? = null
     var isGuest: Boolean = false
 
     companion object {
@@ -84,6 +94,7 @@ class HushPathApiClient(
     // Drops any token from an earlier login in this process, so a guest can't use signed-in features.
     fun continueAsGuest() {
         authToken = null
+        currentUser = null
         isGuest = true
     }
 
@@ -139,6 +150,7 @@ class HushPathApiClient(
 
         if (response.success && response.data != null) {
             this.authToken = response.data.token
+            this.currentUser = response.data.user
             this.isGuest = false
         }
         return response
@@ -154,9 +166,28 @@ class HushPathApiClient(
 
         if (response.success && response.data != null) {
             this.authToken = response.data.token
+            this.currentUser = response.data.user
             this.isGuest = false
         }
         return response
+    }
+
+    suspend fun getUserPreferences(): ClientApiResponse<ClientUserPreferencesDto> {
+        return safeRequest { url ->
+            client.get("$url/user/preferences") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    suspend fun saveUserPreferences(preferences: ClientUserPreferencesDto): ClientApiResponse<ClientUserPreferencesDto> {
+        return safeRequest { url ->
+            client.put("$url/user/preferences") {
+                contentType(ContentType.Application.Json)
+                authToken?.let { bearerAuth(it) }
+                setBody(preferences)
+            }
+        }
     }
 
     suspend fun getFriends(): ClientApiResponse<List<ClientFriendDto>> {
