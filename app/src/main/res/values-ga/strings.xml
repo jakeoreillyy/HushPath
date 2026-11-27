@@ -35,6 +35,7 @@
     <string name="sensory_lit_streets">Sráideanna soilsithe</string>
     <string name="sensory_prefer_parks">Páirceanna más féidir</string>
     <string name="sensory_avoid_busy">Seachain áiteanna gnóthacha</string>
+    <string name="home_pick_a_place">Roghnaigh áit shábháilte chun bealach a aimsiú.</string>
     <string name="home_find_quiet_route">Aimsigh bealach ciúin</string>
 
     <string name="walk_history_title">Stair na siúlóidí</string>

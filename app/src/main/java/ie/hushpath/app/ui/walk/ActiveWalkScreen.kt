@@ -69,6 +69,10 @@ fun ActiveWalkScreen(
         activeWalkViewModel.updateRouteInfo(tripDestination)
     }
 
+    // After the app is killed it can reopen mid-walk, where nothing has found the user, so the route
+    // (and the summary saved when the walk stops) would never arrive.
+    LaunchedEffect(Unit) { planViewModel?.lookUpOriginIfMissing() }
+
     var showConfirmDialog by remember { mutableStateOf(false) }
 
     BackHandler { showConfirmDialog = true }

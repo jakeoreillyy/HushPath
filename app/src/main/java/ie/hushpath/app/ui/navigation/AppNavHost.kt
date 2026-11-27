@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ie.hushpath.app.data.location.AndroidLocationProvider
 import ie.hushpath.app.data.repository.HushPathRepository
+import ie.hushpath.app.data.routing.sharedRouteRepository
 import ie.hushpath.app.ui.auth.CreateAccountScreen
 import ie.hushpath.app.ui.auth.LoginScreen
 import ie.hushpath.app.ui.feed.FeedScreen
@@ -44,7 +45,7 @@ fun AppNavHost() {
     val context = LocalContext.current
     val repository = remember { HushPathRepository.getInstance(context) }
     val planViewModel: PlanViewModel = viewModel {
-        PlanViewModel(createSavedStateHandle(), AndroidLocationProvider(context))
+        PlanViewModel(createSavedStateHandle(), AndroidLocationProvider(context), sharedRouteRepository(context))
     }
 
     NavHost(navController = navController, startDestination = Routes.LOGIN) {

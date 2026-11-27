@@ -37,6 +37,7 @@
     <string name="sensory_prefer_parks">Prefer parks</string>
     <string name="sensory_avoid_busy">Avoid busy places</string>
     <string name="home_find_quiet_route">Find quiet route</string>
+    <string name="home_pick_a_place">Pick a saved place to find a route.</string>
 
     <string name="walk_history_title">Walk history</string>
     <string name="no_walks_yet">No walks yet</string>

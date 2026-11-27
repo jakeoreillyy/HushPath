@@ -8,14 +8,26 @@ import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.R
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
+import ie.hushpath.app.data.routing.RouteRepository
+import ie.hushpath.app.data.routing.metersBetween
 import java.io.Serializable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// Fixed Dublin coordinates until users can set their own saved places.
+// Fixed Dublin coordinates.
 enum class SavedPlace(
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
@@ -39,6 +51,8 @@ const val DEFAULT_DETOUR = 1.5f
 
 val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
 
+private fun RouteComparison.toEstimate() = RouteEstimate(quiet.minutes, quiet.distanceKm, extraMinutes)
+
 data class TripChoices(
     val destination: Place? = null,
     val detour: Float = DEFAULT_DETOUR,
@@ -48,27 +62,55 @@ data class TripChoices(
 
 sealed interface PlanUiState {
     data object Loading : PlanUiState
-    data class Success(val savedPlaces: List<SavedPlace>, val estimate: RouteEstimate) : PlanUiState
+    /** [estimate] is null until a route has been found for the chosen destination, and stays while it's recalculated. */
+    data class Success(val savedPlaces: List<SavedPlace>, val estimate: RouteEstimate?) : PlanUiState
     data object Empty : PlanUiState
     data object Error : PlanUiState
 }
 
 private const val CHOICES_KEY = "choices"
 
+// How long the choices must stay still before a route is requested, so dragging the slider is one request.
+private const val ROUTE_DEBOUNCE_MS = 300L
+
+// Home looks the user up on every return, and fixes wander by a few metres even standing still.
+// Moves smaller than this keep the route, so they don't cost a Google request.
+private const val ORIGIN_MOVE_METERS = 50.0
+
+// What a route depends on. The chosen route type (quiet or shortest) isn't here: it doesn't change the request.
+private data class RouteRequest(
+    val origin: RoutePoint?,
+    val destination: Place?,
+    val detour: Float,
+    val sensoryOptions: Set<SensoryOption>,
+    val attempt: Int
+)
+
 class PlanViewModel(
     private val savedStateHandle: SavedStateHandle,
-    private val locationProvider: LocationProvider
+    private val locationProvider: LocationProvider,
+    private val routeRepository: RouteRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<PlanUiState>(
-        PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = SampleEstimate)
-    )
-    val uiState: StateFlow<PlanUiState> = _uiState.asStateFlow()
-
-    private val _compareState = MutableStateFlow<RouteCompareUiState>(
-        RouteCompareUiState.Success(SampleRouteComparison)
-    )
+    private val _compareState = MutableStateFlow<RouteCompareUiState>(RouteCompareUiState.Empty)
     val compareState: StateFlow<RouteCompareUiState> = _compareState.asStateFlow()
+
+    // The home screen's estimate follows the route found. While a changed detour or option is recalculated
+    // the last one stays up, so the row doesn't vanish and the panel doesn't jump. On Home a new destination
+    // always comes after clearing the old one (Empty), so a stale estimate is never shown for another place.
+    val uiState: StateFlow<PlanUiState> = _compareState
+        .runningFold(null as RouteEstimate?) { last, state ->
+            when (state) {
+                is RouteCompareUiState.Success -> state.comparison.toEstimate()
+                RouteCompareUiState.Loading -> last
+                RouteCompareUiState.Empty, RouteCompareUiState.Error -> null
+            }
+        }
+        .map { PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PlanUiState.Success(SavedPlace.entries, estimate = null))
+
+    // Bumped by retryCompare so the same request runs again.
+    private val attempt = MutableStateFlow(0)
 
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
 
@@ -86,6 +128,49 @@ class PlanViewModel(
         originLookup = viewModelScope.launch { _origin.value = locationProvider.currentOrigin() }
     }
 
+    /** Finds the user unless that is already done or under way, for screens the app can reopen on before Home. */
+    fun lookUpOriginIfMissing() {
+        if (_origin.value == null && originLookup?.isActive != true) refreshOrigin()
+    }
+
+    private val routeOrigin = origin
+        .map { it?.point }
+        .distinctUntilChanged { old, new -> old != null && new != null && metersBetween(old, new) < ORIGIN_MOVE_METERS }
+
+    init {
+        viewModelScope.launch {
+            combine(choices, routeOrigin, attempt) { choices, origin, attempt ->
+                RouteRequest(origin, choices.destination, choices.detour, choices.sensoryOptions, attempt)
+            }
+                .distinctUntilChanged()
+                // Any change cancels the request still running, so an old answer can't replace the new state.
+                .collectLatest { request ->
+                    _compareState.value = request.stateWhileWaiting()
+                    delay(ROUTE_DEBOUNCE_MS)
+                    findRoute(request)
+                }
+        }
+    }
+
+    // A typed name has no point, so there is nothing to route to.
+    private fun RouteRequest.stateWhileWaiting() =
+        if (destination?.point == null) RouteCompareUiState.Empty else RouteCompareUiState.Loading
+
+    private suspend fun findRoute(request: RouteRequest) {
+        val destination = request.destination?.point ?: return
+        // Still looking for the user. Loading stays up until the origin arrives and starts a new request.
+        val origin = request.origin ?: return
+        _compareState.value = try {
+            RouteCompareUiState.Success(
+                routeRepository.compare(origin, destination, request.detour, request.sensoryOptions)
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            RouteCompareUiState.Error
+        }
+    }
+
     // A new trip starts from the default route, so last trip's choice doesn't carry over.
     fun chooseDestination(place: Place) = updateChoices {
         it.copy(destination = place, route = TripChoices().route)
@@ -100,10 +185,8 @@ class PlanViewModel(
         it.copy(sensoryOptions = options)
     }
 
-    // Fake data never fails, so this just restores the sample. Real routing will re-run the search.
-    fun retryCompare() {
-        _compareState.value = RouteCompareUiState.Success(SampleRouteComparison)
-    }
+    /** Asks for the same route again, after a failure. */
+    fun retryCompare() = attempt.update { it + 1 }
 
     fun selectRoute(route: RouteType) = updateChoices { it.copy(route = route) }
 

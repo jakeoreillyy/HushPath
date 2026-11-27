@@ -167,4 +167,11 @@ class RouteSelectionTest {
     fun noRoutesIsRejected() {
         compareRoutes(emptyList(), detour = 1.5f)
     }
+
+    @Test
+    fun metersBetweenMeasuresStraightLines() {
+        assertEquals(111.3, metersBetween(point(0, 0), point(1, 0)), 0.1)
+        assertEquals(67.0, metersBetween(point(0, 0), point(0, 1)), 0.1)
+        assertEquals(0.0, metersBetween(point(2, 3), point(2, 3)), 0.0)
+    }
 }

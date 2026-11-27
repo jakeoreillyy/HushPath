@@ -199,7 +199,7 @@ private fun HomeContent(
                     onSearch = {
                         if (query.isNotBlank()) {
                             focusManager.clearFocus()
-                            // No place search yet, so a typed name has no location.
+                            // A typed name has no location.
                             onChooseDestination(Place(name = query.trim(), point = null))
                         }
                     },
@@ -213,6 +213,7 @@ private fun HomeContent(
                     destination = destination.name,
                     onClearDestination = onClearDestination,
                     estimate = success?.estimate,
+                    canFindRoute = destination.point != null,
                     detour = choices.detour,
                     onDetourChange = onDetourChange,
                     selectedOptions = choices.sensoryOptions,
@@ -390,7 +391,8 @@ private fun RouteOptionsSection(
     selectedOptions: Set<SensoryOption>,
     onOptionChange: (SensoryOption, Boolean) -> Unit,
     onFindQuietRoute: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    canFindRoute: Boolean = true
 ) {
     Column(modifier = modifier) {
         Row(
@@ -483,8 +485,19 @@ private fun RouteOptionsSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        if (!canFindRoute) {
+            // A typed name has no location, so there is nothing to route to.
+            Text(
+                text = stringResource(R.string.home_pick_a_place),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
         Button(
             onClick = onFindQuietRoute,
+            enabled = canFindRoute,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),

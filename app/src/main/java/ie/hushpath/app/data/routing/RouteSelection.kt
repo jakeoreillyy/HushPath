@@ -80,6 +80,12 @@ internal fun countTurns(path: List<RoutePoint>): Int {
     return turns
 }
 
+/** Straight-line distance, accurate enough over the length of a walk. */
+internal fun metersBetween(a: RoutePoint, b: RoutePoint): Double {
+    val (east, north) = eastNorthMeters(a, b)
+    return hypot(east, north)
+}
+
 // Flat-earth maths is accurate enough over a walk.
 private fun eastNorthMeters(from: RoutePoint, to: RoutePoint): Pair<Double, Double> {
     val north = (to.lat - from.lat) * METERS_PER_DEGREE

@@ -9,7 +9,7 @@ data class RoutePoint(val lat: Double, val lng: Double) : Serializable
 /** Default map centre, shared by the home and active-walk maps. */
 val DublinCityCentre = RoutePoint(53.3498, -6.2603)
 
-/** A place the user can walk to. [point] is null for a typed name no search has located yet. */
+/** A place the user can walk to. [point] is null for a typed name with no location. */
 data class Place(val name: String, val point: RoutePoint?) : Serializable
 
 enum class RouteType { QUIET, SHORTEST }
