@@ -4,6 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import ie.hushpath.app.data.location.FallbackReason
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
+import ie.hushpath.app.data.places.PlaceSearch
+import ie.hushpath.app.data.places.PlaceSearchException
+import ie.hushpath.app.data.places.PlaceSuggestion
 import ie.hushpath.app.data.routing.RouteException
 import ie.hushpath.app.data.routing.RouteRepository
 import java.io.ByteArrayInputStream
@@ -62,6 +65,30 @@ private class FakeRouteRepository : RouteRepository {
     }
 }
 
+/** Each suggestion and resolve request waits until the test answers it. */
+private class FakePlaceSearch : PlaceSearch {
+    class Suggest(val query: String, val near: RoutePoint?) {
+        val answer = CompletableDeferred<List<PlaceSuggestion>>()
+    }
+
+    val suggests = mutableListOf<Suggest>()
+    val resolves = mutableListOf<Pair<PlaceSuggestion, CompletableDeferred<Place>>>()
+
+    override suspend fun suggest(query: String, near: RoutePoint?): List<PlaceSuggestion> {
+        val call = Suggest(query, near)
+        suggests += call
+        return call.answer.await()
+    }
+
+    override suspend fun resolve(suggestion: PlaceSuggestion): Place {
+        val answer = CompletableDeferred<Place>()
+        resolves += suggestion to answer
+        return answer.await()
+    }
+}
+
+private val PearseSuggestion = PlaceSuggestion(id = "pearse", title = "Pearse Station", subtitle = "Dublin 2")
+
 private val QuickerRoute = SampleRouteComparison.copy(
     quiet = SampleRouteComparison.quiet.copy(minutes = 9)
 )
@@ -83,8 +110,9 @@ class PlanViewModelTest {
     private fun newViewModel(
         savedState: SavedStateHandle = SavedStateHandle(),
         location: FakeLocationProvider = FakeLocationProvider(),
-        routes: FakeRouteRepository = FakeRouteRepository()
-    ) = PlanViewModel(savedState, location, routes)
+        routes: FakeRouteRepository = FakeRouteRepository(),
+        places: FakePlaceSearch = FakePlaceSearch()
+    ) = PlanViewModel(savedState, location, routes, places)
 
     // A view model that already knows where the user is, as the home screen would have arranged.
     private fun newViewModelAtHome(routes: FakeRouteRepository, savedState: SavedStateHandle = SavedStateHandle()): PlanViewModel {
@@ -724,5 +752,260 @@ class PlanViewModelTest {
         val restored = ObjectInputStream(ByteArrayInputStream(bytes)).readObject()
 
         assertEquals(choices, restored)
+    }
+
+    private fun PlanViewModel.suggestions() = search.value.suggestions
+
+    @Test
+    fun typingTooLittleSearchesForNothing() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pe")
+        settle()
+
+        assertEquals(SuggestionsUiState.Idle, viewModel.suggestions())
+        assertTrue(places.suggests.isEmpty())
+    }
+
+    @Test
+    fun typingSearchesAfterAPauseAndShowsTheSuggestions() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+        assertEquals(SuggestionsUiState.Loading, viewModel.suggestions())
+        assertTrue(places.suggests.isEmpty())
+        settle()
+
+        assertEquals("Pearse", places.suggests.single().query)
+        places.suggests.single().answer.complete(listOf(PearseSuggestion))
+
+        assertEquals(SearchTarget.DESTINATION, viewModel.search.value.target)
+        assertEquals(SuggestionsUiState.Results(listOf(PearseSuggestion)), viewModel.suggestions())
+    }
+
+    @Test
+    fun keepingOnTypingIsOneSearch() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pea")
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pear")
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+        settle()
+
+        assertEquals("Pearse", places.suggests.single().query)
+    }
+
+    @Test
+    fun searchesFavourPlacesNearTheUser() {
+        val places = FakePlaceSearch()
+        val location = FakeLocationProvider()
+        val viewModel = newViewModel(location = location, places = places)
+        viewModel.refreshOrigin()
+        location.lookups.single().complete(AtHome)
+
+        viewModel.searchPlaces(SearchTarget.START, "Pearse")
+        settle()
+
+        assertEquals(AtHome.point, places.suggests.single().near)
+    }
+
+    @Test
+    fun searchesWorkBeforeTheUserIsFound() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.searchPlaces(SearchTarget.START, "Pearse")
+        settle()
+
+        assertNull(places.suggests.single().near)
+    }
+
+    @Test
+    fun anOlderSearchCannotReplaceANewerOne() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+        settle()
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse Street")
+        settle()
+        places.suggests[0].answer.complete(listOf(PearseSuggestion))
+        assertEquals(SuggestionsUiState.Loading, viewModel.suggestions())
+
+        places.suggests[1].answer.complete(emptyList())
+        assertEquals(SuggestionsUiState.Results(emptyList()), viewModel.suggestions())
+    }
+
+    @Test
+    fun aFailedSearchSaysWhyAndCanBeRetried() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+        settle()
+        places.suggests.single().answer.completeExceptionally(PlaceSearchException.QuotaExceeded())
+        assertEquals(SuggestionsUiState.Error(SearchFailure.QUOTA), viewModel.suggestions())
+
+        viewModel.retrySearch()
+        settle()
+        assertEquals(2, places.suggests.size)
+        places.suggests.last().answer.complete(listOf(PearseSuggestion))
+        assertEquals(SuggestionsUiState.Results(listOf(PearseSuggestion)), viewModel.suggestions())
+    }
+
+    @Test
+    fun searchFailuresAreToldApart() {
+        val failures = mapOf(
+            PlaceSearchException.Network(IOException()) to SearchFailure.NETWORK,
+            PlaceSearchException.BadKey() to SearchFailure.BAD_KEY,
+            PlaceSearchException.Failed(500) to SearchFailure.OTHER
+        )
+        for ((exception, failure) in failures) {
+            val places = FakePlaceSearch()
+            val viewModel = newViewModel(places = places)
+            viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+            settle()
+            places.suggests.single().answer.completeExceptionally(exception)
+            assertEquals(SuggestionsUiState.Error(failure), viewModel.suggestions())
+        }
+    }
+
+    @Test
+    fun clearingTheSearchDropsTheSuggestionsAndStopsTheRequest() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+        settle()
+
+        viewModel.clearSearch()
+        places.suggests.single().answer.complete(listOf(PearseSuggestion))
+
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
+    }
+
+    @Test
+    fun pickingASuggestionMakesItTheDestination() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+        assertEquals(SuggestionsUiState.Loading, viewModel.suggestions())
+        assertNull(viewModel.choices.value.destination)
+
+        places.resolves.single().second.complete(Station)
+
+        assertEquals(PearseSuggestion, places.resolves.single().first)
+        assertEquals(Station, viewModel.choices.value.destination)
+        assertNull(viewModel.choices.value.start)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
+    }
+
+    @Test
+    fun pickingASuggestionForTheStartMakesItTheStart() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.pickSuggestion(SearchTarget.START, PearseSuggestion)
+        places.resolves.single().second.complete(Station)
+
+        assertEquals(Station, viewModel.choices.value.start)
+        assertNull(viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun aSuggestionThatCannotBeResolvedChangesNothingAndSaysSo() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+        places.resolves.single().second.completeExceptionally(PlaceSearchException.NotFound())
+
+        assertNull(viewModel.choices.value.destination)
+        assertEquals(SearchTarget.DESTINATION, viewModel.search.value.target)
+        assertEquals(SuggestionsUiState.Error(SearchFailure.OTHER), viewModel.suggestions())
+    }
+
+    @Test
+    fun typingAgainWhileAPickResolvesDropsThePick() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Trinity")
+        places.resolves.single().second.complete(Station)
+
+        assertNull(viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun aSpaceAfterAWordIsTheSameSearch() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+        settle()
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse ")
+        settle()
+
+        assertEquals("Pearse", places.suggests.single().query)
+    }
+
+    @Test
+    fun aPickThatFailedCanBeRetried() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+        places.resolves.single().second.completeExceptionally(PlaceSearchException.Network(IOException()))
+        assertEquals(SuggestionsUiState.Error(SearchFailure.NETWORK), viewModel.suggestions())
+
+        viewModel.retrySearch()
+        assertEquals(SuggestionsUiState.Loading, viewModel.suggestions())
+        places.resolves.last().second.complete(Station)
+
+        assertEquals(PearseSuggestion, places.resolves.last().first)
+        assertEquals(Station, viewModel.choices.value.destination)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
+    }
+
+    @Test
+    fun choosingAPlaceWhileAPickResolvesKeepsTheChoice() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+
+        viewModel.chooseDestination(Trinity)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
+        places.resolves.single().second.complete(Station)
+
+        assertEquals(Trinity, viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun choosingTheStartLetsADestinationPickFinish() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+
+        viewModel.chooseStart(Work)
+        places.resolves.single().second.complete(Station)
+
+        assertEquals(Work, viewModel.choices.value.start)
+        assertEquals(Station, viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun clearingTheSearchDropsAPick() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+
+        viewModel.clearSearch()
+        places.resolves.single().second.complete(Station)
+
+        assertNull(viewModel.choices.value.destination)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
     }
 }

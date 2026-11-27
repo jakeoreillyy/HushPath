@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.R
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
+import ie.hushpath.app.data.places.PlaceSearch
+import ie.hushpath.app.data.places.PlaceSearchException
+import ie.hushpath.app.data.places.PlaceSuggestion
 import ie.hushpath.app.data.routing.RouteException
 import ie.hushpath.app.data.routing.RouteRepository
 import ie.hushpath.app.data.routing.metersBetween
@@ -90,7 +93,43 @@ sealed interface PlanUiState {
     data object Error : PlanUiState
 }
 
+/** Which place the user is searching for. */
+enum class SearchTarget { DESTINATION, START }
+
+/** Why an address search failed, for the screen to put in words. */
+enum class SearchFailure { NETWORK, QUOTA, BAD_KEY, OTHER }
+
+sealed interface SuggestionsUiState {
+    /** Nothing typed yet, or too little to search for. */
+    data object Idle : SuggestionsUiState
+    data object Loading : SuggestionsUiState
+    /** An empty list means nothing matched. */
+    data class Results(val suggestions: List<PlaceSuggestion>) : SuggestionsUiState
+    data class Error(val failure: SearchFailure) : SuggestionsUiState
+}
+
+/** The address search under one of the search boxes. [target] says which, so the other box shows nothing. */
+data class PlaceSearchUiState(
+    val target: SearchTarget? = null,
+    val suggestions: SuggestionsUiState = SuggestionsUiState.Idle
+)
+
+private data class SearchRequest(val target: SearchTarget, val query: String, val attempt: Int)
+
+private fun PlaceSearchException.toSearchFailure() = when (this) {
+    is PlaceSearchException.Network -> SearchFailure.NETWORK
+    is PlaceSearchException.BadKey -> SearchFailure.BAD_KEY
+    is PlaceSearchException.QuotaExceeded -> SearchFailure.QUOTA
+    else -> SearchFailure.OTHER
+}
+
 private const val CHOICES_KEY = "choices"
+
+// Fewer characters match too much to be worth a request.
+private const val MIN_SEARCH_LENGTH = 3
+
+// How long typing must pause before suggestions are requested, so a typed word is one request.
+private const val SEARCH_DEBOUNCE_MS = 300L
 
 // How long the choices must stay still before a route is requested, so dragging the slider is one request.
 private const val ROUTE_DEBOUNCE_MS = 300L
@@ -116,7 +155,8 @@ private data class RouteRequest(
 class PlanViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val locationProvider: LocationProvider,
-    private val routeRepository: RouteRepository
+    private val routeRepository: RouteRepository,
+    private val placeSearch: PlaceSearch
 ) : ViewModel() {
 
     private val _compareState = MutableStateFlow<RouteCompareUiState>(RouteCompareUiState.Empty)
@@ -185,6 +225,88 @@ class PlanViewModel(
         }
     }
 
+    private val _search = MutableStateFlow(PlaceSearchUiState())
+
+    /** Suggestions for what the user is typing in one of the search boxes. */
+    val search: StateFlow<PlaceSearchUiState> = _search.asStateFlow()
+
+    // Null when no search is wanted. A new value cancels the search still running.
+    private val searchRequest = MutableStateFlow<SearchRequest?>(null)
+
+    // The suggestion being looked up. Kept after a failure, so retrySearch can look it up again.
+    private var pick: Pair<SearchTarget, PlaceSuggestion>? = null
+
+    private var resolveJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            searchRequest.collectLatest { request ->
+                if (request == null) return@collectLatest
+                if (request.query.length < MIN_SEARCH_LENGTH) {
+                    _search.value = PlaceSearchUiState(request.target)
+                    return@collectLatest
+                }
+                _search.value = PlaceSearchUiState(request.target, SuggestionsUiState.Loading)
+                delay(SEARCH_DEBOUNCE_MS)
+                val suggestions = try {
+                    SuggestionsUiState.Results(placeSearch.suggest(request.query, origin.value?.point))
+                } catch (e: PlaceSearchException) {
+                    SuggestionsUiState.Error(e.toSearchFailure())
+                }
+                _search.value = PlaceSearchUiState(request.target, suggestions)
+            }
+        }
+    }
+
+    /** Looks for places matching [query], to fill in the search box for [target]. */
+    fun searchPlaces(target: SearchTarget, query: String) {
+        stopPick()
+        // Trimmed, so the space typed between words keeps the search under way instead of starting the same one.
+        searchRequest.value = SearchRequest(target, query.trim(), searchRequest.value?.attempt ?: 0)
+    }
+
+    /** Asks again for what failed: the suggestions, or where the picked suggestion is. */
+    fun retrySearch() {
+        pick?.let { (target, suggestion) -> return pickSuggestion(target, suggestion) }
+        val request = searchRequest.value ?: return
+        searchRequest.value = request.copy(attempt = request.attempt + 1)
+    }
+
+    /** Stops searching and drops the suggestions, such as when the user closes the search box. */
+    fun clearSearch() {
+        stopPick()
+        searchRequest.value = null
+        _search.value = PlaceSearchUiState()
+    }
+
+    /** Makes [suggestion] the destination or start for [target], once its location is found. */
+    fun pickSuggestion(target: SearchTarget, suggestion: PlaceSuggestion) {
+        stopPick()
+        pick = target to suggestion
+        // Stops the search under way, so its answer can't replace the suggestions shown while this resolves.
+        searchRequest.value = null
+        _search.value = PlaceSearchUiState(target, SuggestionsUiState.Loading)
+        resolveJob = viewModelScope.launch {
+            try {
+                val place = placeSearch.resolve(suggestion)
+                // Found, so there is nothing to retry, and choosing it below doesn't drop it as an older pick.
+                pick = null
+                when (target) {
+                    SearchTarget.DESTINATION -> chooseDestination(place)
+                    SearchTarget.START -> chooseStart(place)
+                }
+                _search.value = PlaceSearchUiState()
+            } catch (e: PlaceSearchException) {
+                _search.value = PlaceSearchUiState(target, SuggestionsUiState.Error(e.toSearchFailure()))
+            }
+        }
+    }
+
+    private fun stopPick() {
+        resolveJob?.cancel()
+        pick = null
+    }
+
     // A typed name has no point, so there is nothing to route to.
     private fun RouteRequest.stateWhileWaiting() =
         if (destination?.point == null || (start != null && start.point == null)) {
@@ -214,17 +336,24 @@ class PlanViewModel(
     }
 
     // A new trip starts from the default route, so last trip's choice doesn't carry over.
-    fun chooseDestination(place: Place) = updateChoices {
+    fun chooseDestination(place: Place) = choose(SearchTarget.DESTINATION) {
         it.copy(destination = place, route = TripChoices().route)
     }
 
-    fun clearDestination() = updateChoices { it.copy(destination = null) }
+    fun clearDestination() = choose(SearchTarget.DESTINATION) { it.copy(destination = null) }
 
     /** Starts the walk from [place] instead of where the user is, such as the stop they get off a train at. */
-    fun chooseStart(place: Place) = updateChoices { it.copy(start = place) }
+    fun chooseStart(place: Place) = choose(SearchTarget.START) { it.copy(start = place) }
 
     /** Goes back to starting from where the user is. */
-    fun clearStart() = updateChoices { it.copy(start = null) }
+    fun clearStart() = choose(SearchTarget.START) { it.copy(start = null) }
+
+    // The user's own choice of start or destination, such as a saved place or a map tap, beats a suggestion
+    // for it still being looked up, which would otherwise replace this choice when it's found.
+    private fun choose(target: SearchTarget, change: (TripChoices) -> TripChoices) {
+        if (pick?.first == target) clearSearch()
+        updateChoices(change)
+    }
 
     fun setDetour(detour: Float) = updateChoices { it.copy(detour = detour) }
 
