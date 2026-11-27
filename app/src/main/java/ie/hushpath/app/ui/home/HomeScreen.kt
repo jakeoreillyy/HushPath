@@ -2,6 +2,7 @@ package ie.hushpath.app.ui.home
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +49,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,11 +77,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.rememberCameraPositionState
 import ie.hushpath.app.R
+import ie.hushpath.app.data.location.FallbackReason
+import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.DEFAULT_DETOUR
 import ie.hushpath.app.ui.plan.DublinCityCentre
@@ -112,10 +117,14 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val choices by viewModel.choices.collectAsStateWithLifecycle()
+    val origin by viewModel.origin.collectAsStateWithLifecycle()
+
+    OriginLookupEffect(origin = origin, onLookUp = viewModel::refreshOrigin)
 
     HomeContent(
         uiState = uiState,
         choices = choices,
+        origin = origin,
         onChooseDestination = viewModel::chooseDestination,
         onClearDestination = viewModel::clearDestination,
         onDetourChange = viewModel::setDetour,
@@ -140,12 +149,14 @@ private fun HomeContent(
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToFriends: () -> Unit,
-    onNavigateToFeed: () -> Unit
+    onNavigateToFeed: () -> Unit,
+    origin: Origin? = null
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val resources = LocalResources.current
     var panelHeight by remember { mutableStateOf(0.dp) }
+    var chipsHeight by remember { mutableStateOf(0.dp) }
 
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -154,11 +165,13 @@ private fun HomeContent(
     BackHandler(enabled = choices.destination != null, onBack = onClearDestination)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HomeMap(bottomPadding = panelHeight)
+        HomeMap(topPadding = chipsHeight, bottomPadding = panelHeight, origin = origin)
 
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
+                // Measured before the status bar padding, so the height includes the status bar.
+                .onSizeChanged { chipsHeight = with(density) { it.height.toDp() } }
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -182,6 +195,7 @@ private fun HomeContent(
                     onQueryChange = { query = it },
                     savedPlaces = success?.savedPlaces.orEmpty(),
                     isLoading = uiState is PlanUiState.Loading,
+                    originHint = origin?.fallbackReason?.hint(),
                     onSearch = {
                         if (query.isNotBlank()) {
                             focusManager.clearFocus()
@@ -210,6 +224,13 @@ private fun HomeContent(
     }
 }
 
+@StringRes
+private fun FallbackReason.hint() = when (this) {
+    FallbackReason.PERMISSION_DENIED -> R.string.home_origin_permission_denied
+    FallbackReason.LOCATION_OFF -> R.string.home_origin_location_off
+    FallbackReason.UNAVAILABLE -> R.string.home_origin_unavailable
+}
+
 @Composable
 private fun HomeNavChip(label: String, onClick: () -> Unit) {
     AssistChip(
@@ -222,22 +243,31 @@ private fun HomeNavChip(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeMap(bottomPadding: Dp) {
+private fun HomeMap(topPadding: Dp, bottomPadding: Dp, origin: Origin?) {
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(DublinCityCentre.toLatLng(), CITY_ZOOM)
     }
+    // Null unless there is a real fix, which also means the permission was granted (the blue dot needs it).
+    val myLocation = origin?.takeIf { it.fallbackReason == null }?.point
+    // Saved with the camera, so the map centres on the user once, not after every lookup or return to Home.
+    var centredOnUser by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(myLocation != null) {
+        if (myLocation != null && !centredOnUser) {
+            centredOnUser = true
+            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(myLocation.toLatLng(), CITY_ZOOM))
+        }
+    }
 
     GoogleMap(
+        properties = MapProperties(isMyLocationEnabled = myLocation != null),
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceVariant),
         cameraPositionState = cameraPositionState,
         contentDescription = stringResource(R.string.map_content_description),
-        // Keeps the Google logo and map buttons clear of the status bar and the panel.
-        contentPadding = PaddingValues(
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-            bottom = bottomPadding
-        ),
+        // Keeps the Google logo and map buttons clear of the chips, the status bar and the panel.
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
         mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM
     )
 }
@@ -273,7 +303,8 @@ private fun SearchSection(
     isLoading: Boolean,
     onSearch: () -> Unit,
     onSavedPlaceClick: (SavedPlace) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @StringRes originHint: Int? = null
 ) {
     Column(modifier = modifier) {
         Text(
@@ -308,7 +339,7 @@ private fun SearchSection(
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = stringResource(R.string.home_from_current_location),
+                text = stringResource(originHint ?: R.string.home_from_current_location),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

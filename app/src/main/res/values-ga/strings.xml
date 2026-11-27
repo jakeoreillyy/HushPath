@@ -18,6 +18,9 @@
     <string name="home_where_to">Cá bhfuil tú ag dul?</string>
     <string name="home_search_placeholder">Cuardaigh seoladh i mBaile Átha Cliath</string>
     <string name="home_from_current_location">Ó do shuíomh reatha</string>
+    <string name="home_origin_permission_denied">Tá cead suímh múchta. Ag tosú ó lár chathair Bhaile Átha Cliath.</string>
+    <string name="home_origin_location_off">Tá an suíomh múchta. Ag tosú ó lár chathair Bhaile Átha Cliath.</string>
+    <string name="home_origin_unavailable">Ní féidir do shuíomh a aimsiú. Ag tosú ó lár chathair Bhaile Átha Cliath.</string>
     <string name="saved_place_home">Baile</string>
     <string name="saved_place_work">Obair</string>
     <string name="saved_place_cafe">Caifé</string>

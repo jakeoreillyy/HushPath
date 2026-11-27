@@ -4,11 +4,16 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.R
+import ie.hushpath.app.data.location.LocationProvider
+import ie.hushpath.app.data.location.Origin
 import java.io.Serializable
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 // Fixed Dublin coordinates until users can set their own saved places.
 enum class SavedPlace(
@@ -50,7 +55,10 @@ sealed interface PlanUiState {
 
 private const val CHOICES_KEY = "choices"
 
-class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel() {
+class PlanViewModel(
+    private val savedStateHandle: SavedStateHandle,
+    private val locationProvider: LocationProvider
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<PlanUiState>(
         PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = SampleEstimate)
@@ -63,6 +71,20 @@ class PlanViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel(
     val compareState: StateFlow<RouteCompareUiState> = _compareState.asStateFlow()
 
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
+
+    // Kept here rather than in the home screen, so it outlives navigation and route requests can use it.
+    private val _origin = MutableStateFlow<Origin?>(null)
+
+    /** Where the walk starts. Null until the first lookup finishes. */
+    val origin: StateFlow<Origin?> = _origin.asStateFlow()
+
+    private var originLookup: Job? = null
+
+    /** Finds where the user is again. A lookup still running is dropped so it can't overwrite this one. */
+    fun refreshOrigin() {
+        originLookup?.cancel()
+        originLookup = viewModelScope.launch { _origin.value = locationProvider.currentOrigin() }
+    }
 
     // A new trip starts from the default route, so last trip's choice doesn't carry over.
     fun chooseDestination(place: Place) = updateChoices {
