@@ -42,6 +42,12 @@ data class RouteComparison(
 
     val extraKm: Float get() = ((quiet.distanceKm - shortest.distanceKm) * 10).roundToInt() / 10f
 
+    /** The route the user picked, quiet or shortest. */
+    fun route(type: RouteType): RouteResult = when (type) {
+        RouteType.QUIET -> quiet
+        RouteType.SHORTEST -> shortest
+    }
+
     /** Google found no other way to walk it, or none within the detour allowed. */
     val isSameRoute: Boolean get() = quiet == shortest
 }

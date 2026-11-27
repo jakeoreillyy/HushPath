@@ -109,17 +109,13 @@ import ie.hushpath.app.ui.plan.SavedPlace
 import ie.hushpath.app.ui.plan.SensoryOption
 import ie.hushpath.app.ui.plan.TripChoices
 import ie.hushpath.app.ui.routecompare.RouteLines
+import ie.hushpath.app.ui.routecompare.MinRouteFitHeight
+import ie.hushpath.app.ui.routecompare.RouteFitPadding
+import ie.hushpath.app.ui.routecompare.RouteStatus
 import ie.hushpath.app.ui.routecompare.routeBounds
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 private const val CITY_ZOOM = 14f
-
-// Space left around the route when the camera fits it.
-private val RouteFitPadding = 48.dp
-
-// The least height the route is fitted into, between the chips and the panel. Any less and it's too small to
-// read, and the Maps SDK throws once the padding leaves no room at all.
-private val MinRouteFitHeight = 48.dp
 
 // The slider goes from the shortest route (1x) to twice its length (2x) in steps of 0.1.
 private const val MIN_DETOUR = 1f
@@ -717,43 +713,6 @@ private fun RouteOptionsSection(
                 fontWeight = FontWeight.Bold
             )
         }
-    }
-}
-
-@Composable
-private fun RouteStatus(state: RouteCompareUiState, onRetry: () -> Unit) {
-    when (state) {
-        RouteCompareUiState.Loading -> Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(
-                text = stringResource(R.string.route_compare_loading),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        RouteCompareUiState.Empty -> Text(
-            text = stringResource(R.string.route_compare_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        // Nothing asks again by itself when the connection comes back, so the user can.
-        is RouteCompareUiState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(state.reason.message),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
-            if (state.reason.canRetry) {
-                TextButton(onClick = onRetry) {
-                    Text(stringResource(R.string.route_compare_retry))
-                }
-            }
-        }
-        is RouteCompareUiState.Success -> Unit
     }
 }
 

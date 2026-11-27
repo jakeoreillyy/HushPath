@@ -59,9 +59,18 @@ private val ShortestWidth = 4.dp
 private val DashLength = 6.dp
 private val GapLength = 4.dp
 
-/** The area both routes cover, or null if neither has any points. */
-fun routeBounds(quiet: RouteResult, shortest: RouteResult): LatLngBounds? =
-    (quiet.path + shortest.path).takeIf { it.isNotEmpty() }
+/** Space left around a route when a full-screen map fits the camera to it. */
+val RouteFitPadding = 48.dp
+
+/**
+ * The least height a route is fitted into, between whatever covers the map. Any less and it's too small to
+ * read, and the Maps SDK throws once the padding leaves no room at all.
+ */
+val MinRouteFitHeight = 48.dp
+
+/** The area the routes cover, or null if none has any points. */
+fun routeBounds(vararg routes: RouteResult): LatLngBounds? =
+    routes.flatMap { it.path }.takeIf { it.isNotEmpty() }
         ?.let { points -> LatLngBounds.builder().apply { points.forEach { include(it.toLatLng()) } }.build() }
 
 /** The quiet route as a solid line over the shortest one as a dashed line, for any Google map. */
@@ -84,6 +93,17 @@ fun RouteLines(quiet: RouteResult, shortest: RouteResult) {
             zIndex = 1f
         )
     }
+}
+
+/** One route as a solid line, for the map shown while walking it. */
+@GoogleMapComposable
+@Composable
+fun SelectedRouteLine(route: RouteResult) {
+    Polyline(
+        points = route.path.map { it.toLatLng() },
+        color = MaterialTheme.colorScheme.primary,
+        width = with(LocalDensity.current) { QuietWidth.toPx() }
+    )
 }
 
 @Composable
