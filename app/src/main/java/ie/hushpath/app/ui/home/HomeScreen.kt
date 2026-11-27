@@ -82,17 +82,21 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
 import ie.hushpath.app.data.location.FallbackReason
 import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.ui.map.toLatLng
+import ie.hushpath.app.ui.map.toRoutePoint
 import ie.hushpath.app.ui.plan.DEFAULT_DETOUR
 import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.Place
 import ie.hushpath.app.ui.plan.PlanUiState
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteEstimate
+import ie.hushpath.app.ui.plan.RoutePoint
 import ie.hushpath.app.ui.plan.SampleEstimate
 import ie.hushpath.app.ui.plan.SavedPlace
 import ie.hushpath.app.ui.plan.SensoryOption
@@ -165,7 +169,20 @@ private fun HomeContent(
     BackHandler(enabled = choices.destination != null, onBack = onClearDestination)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HomeMap(topPadding = chipsHeight, bottomPadding = panelHeight, origin = origin)
+        HomeMap(
+            topPadding = chipsHeight,
+            bottomPadding = panelHeight,
+            origin = origin,
+            destination = choices.destination?.point,
+            // Only while choosing. The estimate stays up while a route loads, so replacing a set
+            // destination would show the old place's estimate for the new one.
+            onPlaceClick = { point, name ->
+                if (choices.destination == null) {
+                    focusManager.clearFocus()
+                    onChooseDestination(Place(name ?: resources.getString(R.string.home_selected_location), point))
+                }
+            }
+        )
 
         Row(
             modifier = Modifier
@@ -244,7 +261,14 @@ private fun HomeNavChip(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeMap(topPadding: Dp, bottomPadding: Dp, origin: Origin?) {
+private fun HomeMap(
+    topPadding: Dp,
+    bottomPadding: Dp,
+    origin: Origin?,
+    destination: RoutePoint?,
+    // [name] is null for a bare spot on the map, which has none.
+    onPlaceClick: (point: RoutePoint, name: String?) -> Unit
+) {
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(DublinCityCentre.toLatLng(), CITY_ZOOM)
     }
@@ -269,8 +293,13 @@ private fun HomeMap(topPadding: Dp, bottomPadding: Dp, origin: Origin?) {
         contentDescription = stringResource(R.string.map_content_description),
         // Keeps the Google logo and map buttons clear of the chips, the status bar and the panel.
         contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
-        mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM
-    )
+        mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM,
+        onMapClick = { onPlaceClick(it.toRoutePoint(), null) },
+        // Labelled places don't send map clicks, so without this tapping a café or shop does nothing.
+        onPOIClick = { onPlaceClick(it.latLng.toRoutePoint(), it.name) }
+    ) {
+        destination?.let { Marker(state = rememberUpdatedMarkerState(position = it.toLatLng())) }
+    }
 }
 
 @Composable
