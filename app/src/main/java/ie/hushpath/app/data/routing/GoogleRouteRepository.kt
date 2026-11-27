@@ -3,6 +3,7 @@ package ie.hushpath.app.data.routing
 import android.content.Context
 import android.os.SystemClock
 import ie.hushpath.app.BuildConfig
+import ie.hushpath.app.data.appCertSha1
 import ie.hushpath.app.data.hasMapsKey
 import ie.hushpath.app.ui.plan.RouteComparison
 import ie.hushpath.app.ui.plan.RoutePoint
