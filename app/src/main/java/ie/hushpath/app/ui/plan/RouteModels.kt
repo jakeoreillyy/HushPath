@@ -33,7 +33,8 @@ data class DataFreshness(val crowdsMeasuredMinutesAgo: Int, val worksEstimated: 
 data class RouteComparison(
     val quiet: RouteResult,
     val shortest: RouteResult,
-    val freshness: DataFreshness
+    /** Null when nothing measured how fresh the crowd and roadworks data is, as with live Google routes. */
+    val freshness: DataFreshness?
 ) {
     val extraMinutes: Int get() = quiet.minutes - shortest.minutes
 

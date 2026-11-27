@@ -241,11 +241,13 @@ private fun RouteCompareContent(
 
         WhyThisRoute(reasons = comparison.quiet.reasons)
 
-        Text(
-            text = freshnessText(comparison.freshness),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        comparison.freshness?.let { freshness ->
+            Text(
+                text = freshnessText(freshness),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Spacer(modifier = Modifier.height(4.dp))
 
