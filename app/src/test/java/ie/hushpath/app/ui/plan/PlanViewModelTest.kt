@@ -474,7 +474,7 @@ class PlanViewModelTest {
     }
 
     @Test
-    fun changingTheStartClearsTheEstimateUntilTheNewRouteArrives() {
+    fun changingTheStartClearsTheRouteAndEstimateUntilTheNewRouteArrives() {
         val routes = FakeRouteRepository()
         val viewModel = newViewModelAtHome(routes)
         viewModel.chooseDestination(Work)
@@ -483,10 +483,12 @@ class PlanViewModelTest {
 
         viewModel.chooseStart(Station)
         assertEquals(RouteCompareUiState.Loading, viewModel.compareState.value)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).route)
         assertNull((viewModel.uiState.value as PlanUiState.Success).estimate)
 
         settle()
         routes.calls.last().answer.complete(QuickerRoute)
+        assertEquals(QuickerRoute, (viewModel.uiState.value as PlanUiState.Success).route)
         assertEquals(9, (viewModel.uiState.value as PlanUiState.Success).estimate?.minutes)
     }
 
@@ -546,7 +548,7 @@ class PlanViewModelTest {
     }
 
     @Test
-    fun theEstimateStaysUpWhileAChangedDetourIsRecalculated() {
+    fun theRouteAndEstimateStayUpWhileAChangedDetourIsRecalculated() {
         val routes = FakeRouteRepository()
         val viewModel = newViewModelAtHome(routes)
         viewModel.chooseDestination(Work)
@@ -555,15 +557,17 @@ class PlanViewModelTest {
 
         viewModel.setDetour(1.8f)
         assertEquals(RouteCompareUiState.Loading, viewModel.compareState.value)
+        assertEquals(SampleRouteComparison, (viewModel.uiState.value as PlanUiState.Success).route)
         assertEquals(SampleEstimate, (viewModel.uiState.value as PlanUiState.Success).estimate)
 
         settle()
         routes.calls.last().answer.complete(QuickerRoute)
+        assertEquals(QuickerRoute, (viewModel.uiState.value as PlanUiState.Success).route)
         assertEquals(9, (viewModel.uiState.value as PlanUiState.Success).estimate?.minutes)
     }
 
     @Test
-    fun aFailedRecalculationClearsTheEstimate() {
+    fun aFailedRecalculationClearsTheRouteAndEstimate() {
         val routes = FakeRouteRepository()
         val viewModel = newViewModelAtHome(routes)
         viewModel.chooseDestination(Work)
@@ -574,6 +578,7 @@ class PlanViewModelTest {
         settle()
         routes.calls.last().answer.completeExceptionally(RouteException.NoRoute())
 
+        assertNull((viewModel.uiState.value as PlanUiState.Success).route)
         assertNull((viewModel.uiState.value as PlanUiState.Success).estimate)
     }
 

@@ -83,6 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
@@ -100,15 +101,25 @@ import ie.hushpath.app.ui.plan.Place
 import ie.hushpath.app.ui.plan.PlanUiState
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
+import ie.hushpath.app.ui.plan.RouteComparison
 import ie.hushpath.app.ui.plan.RouteEstimate
 import ie.hushpath.app.ui.plan.RoutePoint
 import ie.hushpath.app.ui.plan.SampleEstimate
 import ie.hushpath.app.ui.plan.SavedPlace
 import ie.hushpath.app.ui.plan.SensoryOption
 import ie.hushpath.app.ui.plan.TripChoices
+import ie.hushpath.app.ui.routecompare.RouteLines
+import ie.hushpath.app.ui.routecompare.routeBounds
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 private const val CITY_ZOOM = 14f
+
+// Space left around the route when the camera fits it.
+private val RouteFitPadding = 48.dp
+
+// The least height the route is fitted into, between the chips and the panel. Any less and it's too small to
+// read, and the Maps SDK throws once the padding leaves no room at all.
+private val MinRouteFitHeight = 48.dp
 
 // The slider goes from the shortest route (1x) to twice its length (2x) in steps of 0.1.
 private const val MIN_DETOUR = 1f
@@ -194,6 +205,7 @@ private fun HomeContent(
             origin = origin,
             start = choices.start?.point,
             destination = choices.destination?.point,
+            route = success?.route,
             // A tap sets the start while the picker asks for one, otherwise the destination while none is set.
             onPlaceClick = { point, name ->
                 val place = Place(name ?: resources.getString(R.string.home_selected_location), point)
@@ -314,12 +326,14 @@ private fun HomeMap(
     origin: Origin?,
     start: RoutePoint?,
     destination: RoutePoint?,
+    route: RouteComparison?,
     // [name] is null for a bare spot on the map, which has none.
     onPlaceClick: (point: RoutePoint, name: String?) -> Unit
 ) {
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(DublinCityCentre.toLatLng(), CITY_ZOOM)
     }
+    val density = LocalDensity.current
     // Null unless there is a real fix, which also means the permission was granted (the blue dot needs it).
     val myLocation = origin?.takeIf { it.fallbackReason == null }?.point
     // Saved with the camera, so the map centres on the user once, not after every lookup or return to Home.
@@ -332,20 +346,42 @@ private fun HomeMap(
         }
     }
 
+    // Show each new route whole, clear of the chips and the panel. The camera can't be fitted before the map
+    // has been laid out, nor into the gap left when the panel covers most of the map (a small screen, landscape
+    // or large text). What was fitted is saved, so returning to Home leaves the camera where the user put it.
+    var mapLoaded by remember { mutableStateOf(false) }
+    var mapHeight by remember { mutableStateOf(0.dp) }
+    var fittedBounds by rememberSaveable { mutableStateOf<LatLngBounds?>(null) }
+    val bounds = remember(route) { route?.let { routeBounds(it.quiet, it.shortest) } }
+    val hasRoom = mapHeight - topPadding - bottomPadding >= RouteFitPadding * 2 + MinRouteFitHeight
+    LaunchedEffect(bounds, mapLoaded, hasRoom) {
+        if (bounds == null) {
+            // Gone, so the same route found again is fitted again.
+            fittedBounds = null
+        } else if (mapLoaded && hasRoom && bounds != fittedBounds) {
+            fittedBounds = bounds
+            val padding = with(density) { RouteFitPadding.roundToPx() }
+            cameraPositionState.animate(CameraUpdateFactory.newLatLngBounds(bounds, padding))
+        }
+    }
+
     GoogleMap(
         properties = MapProperties(isMyLocationEnabled = myLocation != null),
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { mapHeight = with(density) { it.height.toDp() } }
             .background(MaterialTheme.colorScheme.surfaceVariant),
         cameraPositionState = cameraPositionState,
         contentDescription = stringResource(R.string.map_content_description),
         // Keeps the Google logo and map buttons clear of the chips, the status bar and the panel.
         contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
         mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM,
+        onMapLoaded = { mapLoaded = true },
         onMapClick = { onPlaceClick(it.toRoutePoint(), null) },
         // Labelled places don't send map clicks, so without this tapping a café or shop does nothing.
         onPOIClick = { onPlaceClick(it.latLng.toRoutePoint(), it.name) }
     ) {
+        route?.let { RouteLines(quiet = it.quiet, shortest = it.shortest) }
         // Green, so the start reads differently from the destination's red pin.
         start?.let {
             Marker(

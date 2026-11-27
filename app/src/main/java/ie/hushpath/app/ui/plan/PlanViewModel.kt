@@ -77,8 +77,15 @@ data class TripChoices(
 
 sealed interface PlanUiState {
     data object Loading : PlanUiState
-    /** [estimate] is null until a route has been found for the chosen destination, and stays while it's recalculated. */
-    data class Success(val savedPlaces: List<SavedPlace>, val estimate: RouteEstimate?) : PlanUiState
+    /**
+     * [route] is null until a route has been found for the chosen destination, and stays while it's recalculated.
+     * [estimate] is that route's summary.
+     */
+    data class Success(
+        val savedPlaces: List<SavedPlace>,
+        val estimate: RouteEstimate?,
+        val route: RouteComparison? = null
+    ) : PlanUiState
     data object Empty : PlanUiState
     data object Error : PlanUiState
 }
@@ -115,13 +122,13 @@ class PlanViewModel(
     private val _compareState = MutableStateFlow<RouteCompareUiState>(RouteCompareUiState.Empty)
     val compareState: StateFlow<RouteCompareUiState> = _compareState.asStateFlow()
 
-    // The home screen's estimate follows the route found. While a changed detour or option is recalculated
-    // the last one stays up, so the row doesn't vanish and the panel doesn't jump. A new start or destination
-    // clears it, as the last one was for another trip.
-    private val estimate = MutableStateFlow<RouteEstimate?>(null)
+    // The route the home screen shows on its map and in its estimate. While a changed detour or option is
+    // recalculated the last one stays up, so the lines and the row don't vanish and the panel doesn't jump.
+    // A new start or destination clears it, as the last one was for another trip.
+    private val shownRoute = MutableStateFlow<RouteComparison?>(null)
 
-    val uiState: StateFlow<PlanUiState> = estimate
-        .map { PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = it) }
+    val uiState: StateFlow<PlanUiState> = shownRoute
+        .map { PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = it?.toEstimate(), route = it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlanUiState.Success(SavedPlace.entries, estimate = null))
 
     // Bumped by retryCompare so the same request runs again.
@@ -169,7 +176,7 @@ class PlanViewModel(
                 // Any change cancels the request still running, so an old answer can't replace the new state.
                 .collectLatest { request ->
                     val trip = request.start to request.destination
-                    if (trip != lastTrip) estimate.value = null
+                    if (trip != lastTrip) shownRoute.value = null
                     lastTrip = trip
                     _compareState.value = request.stateWhileWaiting()
                     delay(ROUTE_DEBOUNCE_MS)
@@ -203,7 +210,7 @@ class PlanViewModel(
             RouteCompareUiState.Error(e.toFailure())
         }
         _compareState.value = state
-        estimate.value = (state as? RouteCompareUiState.Success)?.comparison?.toEstimate()
+        shownRoute.value = (state as? RouteCompareUiState.Success)?.comparison
     }
 
     // A new trip starts from the default route, so last trip's choice doesn't carry over.
