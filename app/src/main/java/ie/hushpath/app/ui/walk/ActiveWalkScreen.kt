@@ -60,7 +60,7 @@ fun ActiveWalkScreen(
     val comparison = (compareState as? RouteCompareUiState.Success)?.comparison
     val summary = tripChoices?.let { choices -> comparison?.let { buildWalkSummary(choices, it) } }
     val walkName = tripDestination ?: stringResource(R.string.walk_unnamed)
-    val startName = stringResource(R.string.walk_current_location)
+    val startName = tripChoices?.start?.name ?: stringResource(R.string.walk_current_location)
     var shareState by remember { mutableStateOf(ShareState.IDLE) }
     // Only signed-in users have a token, so guests never see the share button.
     val canShare = HushPathApiClient.instance.authToken != null

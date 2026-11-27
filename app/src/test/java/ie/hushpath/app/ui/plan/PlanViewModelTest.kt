@@ -25,6 +25,8 @@ import org.junit.Test
 
 private val Trinity = Place("Trinity College", RoutePoint(53.3438, -6.2546))
 private val Work = Place("Work", SavedPlace.WORK.point)
+// Not at Trinity, which shares Work's point, so a start test can tell the origin from the destination.
+private val Station = Place("Pearse Station", RoutePoint(53.3434, -6.2486))
 private val AtHome = Origin(SavedPlace.HOME.point)
 private val NoPermission = Origin(DublinCityCentre, FallbackReason.PERMISSION_DENIED)
 
@@ -385,6 +387,117 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun aChosenStartIsUsedInsteadOfTheUsersLocation() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        settle()
+
+        assertEquals(Station.point, routes.calls.last().origin)
+        assertEquals(Work.point, routes.calls.last().destination)
+    }
+
+    @Test
+    fun aChosenStartNeedsNoLocationAtAll() {
+        val routes = FakeRouteRepository()
+        // The lookup never finishes, as when the user is underground on a train.
+        val viewModel = newViewModel(routes = routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        settle()
+
+        assertEquals(Station.point, routes.calls.single().origin)
+    }
+
+    @Test
+    fun changingTheStartAsksAgain() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseDestination(Work)
+        settle()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+
+        viewModel.chooseStart(Station)
+        settle()
+
+        assertEquals(2, routes.calls.size)
+        assertEquals(Station.point, routes.calls.last().origin)
+    }
+
+    @Test
+    fun changingTheStartClearsTheEstimateUntilTheNewRouteArrives() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseDestination(Work)
+        settle()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+
+        viewModel.chooseStart(Station)
+        assertEquals(RouteCompareUiState.Loading, viewModel.compareState.value)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).estimate)
+
+        settle()
+        routes.calls.last().answer.complete(QuickerRoute)
+        assertEquals(9, (viewModel.uiState.value as PlanUiState.Success).estimate?.minutes)
+    }
+
+    @Test
+    fun clearingTheStartGoesBackToTheUsersLocation() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        settle()
+
+        viewModel.clearStart()
+        settle()
+
+        assertEquals(AtHome.point, routes.calls.last().origin)
+        assertNull(viewModel.choices.value.start)
+    }
+
+    @Test
+    fun theUsersMovesDoNotChangeARouteFromAChosenStart() {
+        val routes = FakeRouteRepository()
+        val location = FakeLocationProvider()
+        val viewModel = newViewModel(location = location, routes = routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        settle()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+
+        viewModel.refreshOrigin()
+        location.lookups.last().complete(Origin(RoutePoint(53.40, -6.30)))
+        settle()
+
+        assertEquals(1, routes.calls.size)
+    }
+
+    @Test
+    fun aStartWithNoLocationHasNothingToRouteFrom() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseStart(Place("Somewhere typed", point = null))
+        viewModel.chooseDestination(Work)
+        settle()
+
+        assertEquals(RouteCompareUiState.Empty, viewModel.compareState.value)
+        assertTrue(routes.calls.isEmpty())
+    }
+
+    @Test
+    fun clearingTheDestinationKeepsTheStart() {
+        val viewModel = newViewModel()
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+
+        viewModel.clearDestination()
+
+        assertEquals(Station, viewModel.choices.value.start)
+    }
+
+    @Test
     fun theEstimateStaysUpWhileAChangedDetourIsRecalculated() {
         val routes = FakeRouteRepository()
         val viewModel = newViewModelAtHome(routes)
@@ -546,6 +659,7 @@ class PlanViewModelTest {
     @Test
     fun choicesSurviveSerialization() {
         val viewModel = newViewModel()
+        viewModel.chooseStart(Station)
         viewModel.chooseDestination(Work)
         viewModel.setDetour(1.2f)
         viewModel.setSensoryOption(SensoryOption.LIT_STREETS, selected = true)

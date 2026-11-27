@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,6 +53,8 @@ val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes
 private fun RouteComparison.toEstimate() = RouteEstimate(quiet.minutes, quiet.distanceKm, extraMinutes)
 
 data class TripChoices(
+    /** Where the walk starts. Null means the user's own location. */
+    val start: Place? = null,
     val destination: Place? = null,
     val detour: Float = DEFAULT_DETOUR,
     val sensoryOptions: Set<SensoryOption> = emptySet(),
@@ -79,12 +80,17 @@ private const val ORIGIN_MOVE_METERS = 50.0
 
 // What a route depends on. The chosen route type (quiet or shortest) isn't here: it doesn't change the request.
 private data class RouteRequest(
-    val origin: RoutePoint?,
+    val start: Place?,
+    // Only kept while there is no chosen start, so the user's movements can't change a route from elsewhere.
+    val deviceOrigin: RoutePoint?,
     val destination: Place?,
     val detour: Float,
     val sensoryOptions: Set<SensoryOption>,
     val attempt: Int
-)
+) {
+    /** Where to route from: the chosen start, otherwise the user's location. Null if that isn't known. */
+    val from: RoutePoint? get() = if (start != null) start.point else deviceOrigin
+}
 
 class PlanViewModel(
     private val savedStateHandle: SavedStateHandle,
@@ -96,16 +102,11 @@ class PlanViewModel(
     val compareState: StateFlow<RouteCompareUiState> = _compareState.asStateFlow()
 
     // The home screen's estimate follows the route found. While a changed detour or option is recalculated
-    // the last one stays up, so the row doesn't vanish and the panel doesn't jump. On Home a new destination
-    // always comes after clearing the old one (Empty), so a stale estimate is never shown for another place.
-    val uiState: StateFlow<PlanUiState> = _compareState
-        .runningFold(null as RouteEstimate?) { last, state ->
-            when (state) {
-                is RouteCompareUiState.Success -> state.comparison.toEstimate()
-                RouteCompareUiState.Loading -> last
-                RouteCompareUiState.Empty, RouteCompareUiState.Error -> null
-            }
-        }
+    // the last one stays up, so the row doesn't vanish and the panel doesn't jump. A new start or destination
+    // clears it, as the last one was for another trip.
+    private val estimate = MutableStateFlow<RouteEstimate?>(null)
+
+    val uiState: StateFlow<PlanUiState> = estimate
         .map { PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlanUiState.Success(SavedPlace.entries, estimate = null))
 
@@ -117,7 +118,7 @@ class PlanViewModel(
     // Kept here rather than in the home screen, so it outlives navigation and route requests can use it.
     private val _origin = MutableStateFlow<Origin?>(null)
 
-    /** Where the walk starts. Null until the first lookup finishes. */
+    /** Where the user is, or the city centre when that can't be found. Null until the first lookup finishes. */
     val origin: StateFlow<Origin?> = _origin.asStateFlow()
 
     private var originLookup: Job? = null
@@ -139,12 +140,23 @@ class PlanViewModel(
 
     init {
         viewModelScope.launch {
+            var lastTrip: Pair<Place?, Place?>? = null
             combine(choices, routeOrigin, attempt) { choices, origin, attempt ->
-                RouteRequest(origin, choices.destination, choices.detour, choices.sensoryOptions, attempt)
+                RouteRequest(
+                    start = choices.start,
+                    deviceOrigin = if (choices.start == null) origin else null,
+                    destination = choices.destination,
+                    detour = choices.detour,
+                    sensoryOptions = choices.sensoryOptions,
+                    attempt = attempt
+                )
             }
                 .distinctUntilChanged()
                 // Any change cancels the request still running, so an old answer can't replace the new state.
                 .collectLatest { request ->
+                    val trip = request.start to request.destination
+                    if (trip != lastTrip) estimate.value = null
+                    lastTrip = trip
                     _compareState.value = request.stateWhileWaiting()
                     delay(ROUTE_DEBOUNCE_MS)
                     findRoute(request)
@@ -154,13 +166,17 @@ class PlanViewModel(
 
     // A typed name has no point, so there is nothing to route to.
     private fun RouteRequest.stateWhileWaiting() =
-        if (destination?.point == null) RouteCompareUiState.Empty else RouteCompareUiState.Loading
+        if (destination?.point == null || (start != null && start.point == null)) {
+            RouteCompareUiState.Empty
+        } else {
+            RouteCompareUiState.Loading
+        }
 
     private suspend fun findRoute(request: RouteRequest) {
         val destination = request.destination?.point ?: return
         // Still looking for the user. Loading stays up until the origin arrives and starts a new request.
-        val origin = request.origin ?: return
-        _compareState.value = try {
+        val origin = request.from ?: return
+        val state = try {
             RouteCompareUiState.Success(
                 routeRepository.compare(origin, destination, request.detour, request.sensoryOptions)
             )
@@ -169,6 +185,8 @@ class PlanViewModel(
         } catch (_: Exception) {
             RouteCompareUiState.Error
         }
+        _compareState.value = state
+        estimate.value = (state as? RouteCompareUiState.Success)?.comparison?.toEstimate()
     }
 
     // A new trip starts from the default route, so last trip's choice doesn't carry over.
@@ -177,6 +195,12 @@ class PlanViewModel(
     }
 
     fun clearDestination() = updateChoices { it.copy(destination = null) }
+
+    /** Starts the walk from [place] instead of where the user is, such as the stop they get off a train at. */
+    fun chooseStart(place: Place) = updateChoices { it.copy(start = place) }
+
+    /** Goes back to starting from where the user is. */
+    fun clearStart() = updateChoices { it.copy(start = null) }
 
     fun setDetour(detour: Float) = updateChoices { it.copy(detour = detour) }
 

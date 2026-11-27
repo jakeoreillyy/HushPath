@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,11 +44,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
@@ -131,6 +135,8 @@ fun HomeScreen(
         origin = origin,
         onChooseDestination = viewModel::chooseDestination,
         onClearDestination = viewModel::clearDestination,
+        onChooseStart = viewModel::chooseStart,
+        onClearStart = viewModel::clearStart,
         onDetourChange = viewModel::setDetour,
         onSensoryOptionChange = viewModel::setSensoryOption,
         onFindQuietRoute = onFindQuietRoute,
@@ -147,6 +153,8 @@ private fun HomeContent(
     choices: TripChoices,
     onChooseDestination: (Place) -> Unit,
     onClearDestination: () -> Unit,
+    onChooseStart: (Place) -> Unit,
+    onClearStart: () -> Unit,
     onDetourChange: (Float) -> Unit,
     onSensoryOptionChange: (SensoryOption, Boolean) -> Unit,
     onFindQuietRoute: () -> Unit,
@@ -166,20 +174,30 @@ private fun HomeContent(
 
     val success = uiState as? PlanUiState.Success
 
+    // True while the panel asks where the walk starts, so the next map tap or saved place is the start.
+    var choosingStart by rememberSaveable { mutableStateOf(false) }
+
     BackHandler(enabled = choices.destination != null, onBack = onClearDestination)
+    // Registered after, so back closes the start picker before it clears the destination.
+    BackHandler(enabled = choosingStart) { choosingStart = false }
 
     Box(modifier = Modifier.fillMaxSize()) {
         HomeMap(
             topPadding = chipsHeight,
             bottomPadding = panelHeight,
             origin = origin,
+            start = choices.start?.point,
             destination = choices.destination?.point,
-            // Only while choosing. The estimate stays up while a route loads, so replacing a set
-            // destination would show the old place's estimate for the new one.
+            // A tap sets the start while the picker asks for one, otherwise the destination while none is set.
             onPlaceClick = { point, name ->
-                if (choices.destination == null) {
+                val place = Place(name ?: resources.getString(R.string.home_selected_location), point)
+                if (choosingStart) {
                     focusManager.clearFocus()
-                    onChooseDestination(Place(name ?: resources.getString(R.string.home_selected_location), point))
+                    onChooseStart(place)
+                    choosingStart = false
+                } else if (choices.destination == null) {
+                    focusManager.clearFocus()
+                    onChooseDestination(place)
                 }
             }
         )
@@ -206,13 +224,30 @@ private fun HomeContent(
                 .onSizeChanged { panelHeight = with(density) { it.height.toDp() } }
         ) {
             val destination = choices.destination
-            if (destination == null) {
+            val originHint = origin?.fallbackReason?.hint()
+            if (choosingStart) {
+                StartPickerSection(
+                    savedPlaces = success?.savedPlaces.orEmpty(),
+                    onSavedPlaceClick = { place ->
+                        onChooseStart(Place(resources.getString(place.label), place.point))
+                        choosingStart = false
+                    },
+                    onUseCurrentLocation = {
+                        onClearStart()
+                        choosingStart = false
+                    },
+                    onCancel = { choosingStart = false }
+                )
+            } else if (destination == null) {
                 SearchSection(
                     query = query,
                     onQueryChange = { query = it },
                     savedPlaces = success?.savedPlaces.orEmpty(),
                     isLoading = uiState is PlanUiState.Loading,
-                    originHint = origin?.fallbackReason?.hint(),
+                    start = choices.start,
+                    originHint = originHint,
+                    onStartClick = { choosingStart = true },
+                    onClearStart = onClearStart,
                     onSearch = {
                         if (query.isNotBlank()) {
                             focusManager.clearFocus()
@@ -229,6 +264,10 @@ private fun HomeContent(
                 RouteOptionsSection(
                     destination = destination.name,
                     onClearDestination = onClearDestination,
+                    start = choices.start,
+                    originHint = originHint,
+                    onStartClick = { choosingStart = true },
+                    onClearStart = onClearStart,
                     estimate = success?.estimate,
                     canFindRoute = destination.point != null,
                     detour = choices.detour,
@@ -265,6 +304,7 @@ private fun HomeMap(
     topPadding: Dp,
     bottomPadding: Dp,
     origin: Origin?,
+    start: RoutePoint?,
     destination: RoutePoint?,
     // [name] is null for a bare spot on the map, which has none.
     onPlaceClick: (point: RoutePoint, name: String?) -> Unit
@@ -298,6 +338,13 @@ private fun HomeMap(
         // Labelled places don't send map clicks, so without this tapping a café or shop does nothing.
         onPOIClick = { onPlaceClick(it.latLng.toRoutePoint(), it.name) }
     ) {
+        // Green, so the start reads differently from the destination's red pin.
+        start?.let {
+            Marker(
+                state = rememberUpdatedMarkerState(position = it.toLatLng()),
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+            )
+        }
         destination?.let { Marker(state = rememberUpdatedMarkerState(position = it.toLatLng())) }
     }
 }
@@ -334,7 +381,10 @@ private fun SearchSection(
     onSearch: () -> Unit,
     onSavedPlaceClick: (SavedPlace) -> Unit,
     modifier: Modifier = Modifier,
-    @StringRes originHint: Int? = null
+    start: Place? = null,
+    @StringRes originHint: Int? = null,
+    onStartClick: () -> Unit = {},
+    onClearStart: () -> Unit = {}
 ) {
     Column(modifier = modifier) {
         Text(
@@ -356,24 +406,9 @@ private fun SearchSection(
             keyboardActions = KeyboardActions(onSearch = { onSearch() })
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_my_location),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = stringResource(originHint ?: R.string.home_from_current_location),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        StartRow(start = start, originHint = originHint, onClick = onStartClick, onClear = onClearStart)
 
         if (isLoading) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -381,6 +416,88 @@ private fun SearchSection(
         } else if (savedPlaces.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
             SavedPlaceChips(savedPlaces = savedPlaces, onSavedPlaceClick = onSavedPlaceClick)
+        }
+    }
+}
+
+// Where the walk starts: the user's location, or a place they chose. Tapping it opens the start picker.
+@Composable
+private fun StartRow(
+    start: Place?,
+    @StringRes originHint: Int?,
+    onClick: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_my_location),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = if (start != null) {
+                stringResource(R.string.home_start_from, start.name)
+            } else {
+                stringResource(originHint ?: R.string.home_from_current_location)
+            },
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (start != null) {
+            IconButton(onClick = onClear) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.home_start_use_current),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartPickerSection(
+    savedPlaces: List<SavedPlace>,
+    onSavedPlaceClick: (SavedPlace) -> Unit,
+    onUseCurrentLocation: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.home_start_prompt),
+            style = MaterialTheme.typography.titleLarge
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.home_start_tap_map),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (savedPlaces.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            SavedPlaceChips(savedPlaces = savedPlaces, onSavedPlaceClick = onSavedPlaceClick)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onUseCurrentLocation) {
+                Text(stringResource(R.string.home_start_use_current))
+            }
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.home_start_cancel))
+            }
         }
     }
 }
@@ -421,9 +538,15 @@ private fun RouteOptionsSection(
     onOptionChange: (SensoryOption, Boolean) -> Unit,
     onFindQuietRoute: () -> Unit,
     modifier: Modifier = Modifier,
-    canFindRoute: Boolean = true
+    canFindRoute: Boolean = true,
+    start: Place? = null,
+    @StringRes originHint: Int? = null,
+    onStartClick: () -> Unit = {},
+    onClearStart: () -> Unit = {}
 ) {
     Column(modifier = modifier) {
+        StartRow(start = start, originHint = originHint, onClick = onStartClick, onClear = onClearStart)
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -630,6 +753,8 @@ fun HomeScreenPreview() {
             choices = TripChoices(),
             onChooseDestination = {},
             onClearDestination = {},
+            onChooseStart = {},
+            onClearStart = {},
             onDetourChange = {},
             onSensoryOptionChange = { _, _ -> },
             onFindQuietRoute = {},
