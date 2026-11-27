@@ -32,6 +32,7 @@
     <string name="home_clear_destination">Glan an ceann scríbe</string>
     <string name="home_estimate">%1$d nóim</string>
     <string name="home_estimate_detail">%1$.1f km · %2$d nóim níos faide ná an bealach is giorra</string>
+    <string name="home_estimate_same_route">%1$.1f km · an bealach céanna leis an mbealach is giorra</string>
     <string name="home_extra_time">Am breise ceadaithe</string>
     <string name="home_detour_value">Suas le %1$.1fx</string>
     <string name="home_detour_shortest">Is giorra</string>
@@ -105,7 +106,11 @@
         <item quantity="other">%1$s, scór %2$d, %3$d nóiméad, %4$.1f ciliméadar</item>
     </plurals>
     <string name="route_compare_difference">%1$+d nóim, %2$+.1f km le haghaidh siúlóid níos ciúine</string>
-    <string name="route_compare_map_description">Léarscáil samplach a thaispeánann an bealach ciúin agus an bealach is giorra</string>
+    <string name="route_compare_map_description">Léarscáil a thaispeánann an bealach ciúin agus an bealach is giorra</string>
+    <string name="route_compare_same_route">Is é an bealach céanna an bealach ciúin agus an bealach is giorra don siúlóid seo</string>
+    <string name="route_error_network">Gan nasc. Seiceáil do cheangal idirlín agus bain triail eile as.</string>
+    <string name="route_error_bad_key">Níl na bealaí socraithe i gceart: diúltaíodh don eochair Maps.</string>
+    <string name="route_error_quota">An iomarca iarratas faoi láthair. Bain triail eile as i gceann nóiméid.</string>
     <string name="route_compare_legend_quiet">Ciúin (líne sholadach)</string>
     <string name="route_compare_legend_shortest">An bealach is giorra (líne bhriste)</string>
     <string name="route_compare_why_title">Cén fáth an bealach seo</string>

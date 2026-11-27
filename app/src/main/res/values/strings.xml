@@ -32,6 +32,7 @@
     <string name="home_clear_destination">Clear destination</string>
     <string name="home_estimate">%1$d min</string>
     <string name="home_estimate_detail">%1$.1f km · %2$d min longer than shortest</string>
+    <string name="home_estimate_same_route">%1$.1f km · same as the shortest route</string>
     <string name="home_extra_time">Extra time allowed</string>
     <string name="home_detour_value">Up to %1$.1fx</string>
     <string name="home_detour_shortest">Shortest</string>
@@ -106,7 +107,11 @@
         <item quantity="other">%1$s, score %2$d, %3$d minutes, %4$.1f kilometres</item>
     </plurals>
     <string name="route_compare_difference">%1$+d min, %2$+.1f km for a quieter walk</string>
-    <string name="route_compare_map_description">Sample map showing the quiet and shortest routes</string>
+    <string name="route_compare_map_description">Map showing the quiet and shortest routes</string>
+    <string name="route_compare_same_route">The quiet and shortest routes are the same for this walk</string>
+    <string name="route_error_network">No connection. Check your internet and try again.</string>
+    <string name="route_error_bad_key">Routes are not set up correctly: the Maps key was rejected.</string>
+    <string name="route_error_quota">Too many requests right now. Try again in a minute.</string>
     <string name="route_compare_legend_quiet">Quiet (solid line)</string>
     <string name="route_compare_legend_shortest">Shortest (dashed line)</string>
     <string name="route_compare_why_title">Why this route</string>

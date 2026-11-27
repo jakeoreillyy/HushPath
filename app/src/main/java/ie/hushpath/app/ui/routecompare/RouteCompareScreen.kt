@@ -54,6 +54,7 @@ import ie.hushpath.app.ui.plan.DataFreshness
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
 import ie.hushpath.app.ui.plan.RouteComparison
+import ie.hushpath.app.ui.plan.RouteFailure
 import ie.hushpath.app.ui.plan.RouteReason
 import ie.hushpath.app.ui.plan.RouteResult
 import ie.hushpath.app.ui.plan.RouteType
@@ -118,13 +119,17 @@ private fun RouteCompareScreenContent(
                     text = stringResource(R.string.route_compare_empty),
                     modifier = Modifier.weight(1f)
                 )
-                RouteCompareUiState.Error -> StateMessage(
-                    text = stringResource(R.string.route_compare_error),
+                is RouteCompareUiState.Error -> StateMessage(
+                    text = stringResource(state.reason.message),
                     modifier = Modifier.weight(1f),
-                    action = {
-                        Button(onClick = onRetry) {
-                            Text(stringResource(R.string.route_compare_retry))
+                    action = if (state.reason.canRetry) {
+                        {
+                            Button(onClick = onRetry) {
+                                Text(stringResource(R.string.route_compare_retry))
+                            }
                         }
+                    } else {
+                        null
                     }
                 )
             }
@@ -234,15 +239,16 @@ private fun RouteCompareContent(
         }
 
         Text(
-            text = stringResource(
-                R.string.route_compare_difference,
-                comparison.extraMinutes,
-                comparison.extraKm
-            ),
+            text = if (comparison.isSameRoute) {
+                stringResource(R.string.route_compare_same_route)
+            } else {
+                stringResource(R.string.route_compare_difference, comparison.extraMinutes, comparison.extraKm)
+            },
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary
         )
 
+        // Shows nothing for the same route, which is no calmer than itself so has no reasons.
         WhyThisRoute(reasons = comparison.quiet.reasons)
 
         comparison.freshness?.let { freshness ->
@@ -415,7 +421,7 @@ private fun RouteCompareEmptyPreview() = StatePreview(RouteCompareUiState.Empty)
 @Preview(name = "Error - Light", showBackground = true)
 @Preview(name = "Error - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun RouteCompareErrorPreview() = StatePreview(RouteCompareUiState.Error)
+private fun RouteCompareErrorPreview() = StatePreview(RouteCompareUiState.Error(RouteFailure.NETWORK))
 
 @Composable
 private fun StatePreview(state: RouteCompareUiState) {

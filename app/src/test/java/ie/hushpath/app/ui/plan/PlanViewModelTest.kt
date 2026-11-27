@@ -8,6 +8,7 @@ import ie.hushpath.app.data.routing.RouteException
 import ie.hushpath.app.data.routing.RouteRepository
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import kotlinx.coroutines.CompletableDeferred
@@ -130,6 +131,22 @@ class PlanViewModelTest {
 
         assertEquals(RouteCompareUiState.Success(SampleRouteComparison), viewModel.compareState.value)
         assertEquals(SampleEstimate, (viewModel.uiState.value as PlanUiState.Success).estimate)
+    }
+
+    @Test
+    fun theEstimateSaysWhenTheQuietRouteIsTheShortest() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseDestination(Work)
+        settle()
+
+        val shortest = SampleRouteComparison.shortest
+        routes.calls.single().answer.complete(SampleRouteComparison.copy(quiet = shortest))
+
+        assertEquals(
+            RouteEstimate(shortest.minutes, shortest.distanceKm, extraMinutes = 0, isSameRoute = true),
+            (viewModel.uiState.value as PlanUiState.Success).estimate
+        )
     }
 
     @Test
@@ -277,8 +294,8 @@ class PlanViewModelTest {
         viewModel.chooseDestination(Work)
         settle()
 
-        routes.calls.single().answer.completeExceptionally(RouteException.NoRoute())
-        assertEquals(RouteCompareUiState.Error, viewModel.compareState.value)
+        routes.calls.single().answer.completeExceptionally(RouteException.Network(IOException("offline")))
+        assertEquals(RouteCompareUiState.Error(RouteFailure.NETWORK), viewModel.compareState.value)
 
         viewModel.retryCompare()
         assertEquals(RouteCompareUiState.Loading, viewModel.compareState.value)
@@ -299,7 +316,38 @@ class PlanViewModelTest {
 
         routes.calls.single().answer.completeExceptionally(IllegalStateException("boom"))
 
-        assertEquals(RouteCompareUiState.Error, viewModel.compareState.value)
+        assertEquals(RouteCompareUiState.Error(RouteFailure.OTHER), viewModel.compareState.value)
+    }
+
+    @Test
+    fun noWalkingRouteIsEmptyNotAnError() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseDestination(Work)
+        settle()
+
+        routes.calls.single().answer.completeExceptionally(RouteException.NoRoute())
+
+        assertEquals(RouteCompareUiState.Empty, viewModel.compareState.value)
+    }
+
+    @Test
+    fun eachKindOfFailureIsTold() {
+        val failures = mapOf(
+            RouteException.BadKey() to RouteFailure.BAD_KEY,
+            RouteException.QuotaExceeded() to RouteFailure.QUOTA,
+            RouteException.Failed(500) to RouteFailure.OTHER
+        )
+        failures.forEach { (exception, expected) ->
+            val routes = FakeRouteRepository()
+            val viewModel = newViewModelAtHome(routes)
+            viewModel.chooseDestination(Work)
+            settle()
+
+            routes.calls.single().answer.completeExceptionally(exception)
+
+            assertEquals(RouteCompareUiState.Error(expected), viewModel.compareState.value)
+        }
     }
 
     @Test

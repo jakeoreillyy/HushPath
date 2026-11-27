@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.R
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
+import ie.hushpath.app.data.routing.RouteException
 import ie.hushpath.app.data.routing.RouteRepository
 import ie.hushpath.app.data.routing.metersBetween
 import java.io.Serializable
@@ -44,13 +45,26 @@ enum class SensoryOption(@param:StringRes val label: Int) {
     AVOID_BUSY(R.string.sensory_avoid_busy)
 }
 
-data class RouteEstimate(val minutes: Int, val distanceKm: Float, val extraMinutes: Int)
+data class RouteEstimate(
+    val minutes: Int,
+    val distanceKm: Float,
+    val extraMinutes: Int,
+    /** The quiet route is the shortest one, so there is no "longer than shortest" to tell. */
+    val isSameRoute: Boolean = false
+)
 
 const val DEFAULT_DETOUR = 1.5f
 
 val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
 
-private fun RouteComparison.toEstimate() = RouteEstimate(quiet.minutes, quiet.distanceKm, extraMinutes)
+private fun Exception.toFailure() = when (this) {
+    is RouteException.Network -> RouteFailure.NETWORK
+    is RouteException.BadKey -> RouteFailure.BAD_KEY
+    is RouteException.QuotaExceeded -> RouteFailure.QUOTA
+    else -> RouteFailure.OTHER
+}
+
+private fun RouteComparison.toEstimate() = RouteEstimate(quiet.minutes, quiet.distanceKm, extraMinutes, isSameRoute)
 
 data class TripChoices(
     /** Where the walk starts. Null means the user's own location. */
@@ -182,8 +196,11 @@ class PlanViewModel(
             )
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            RouteCompareUiState.Error
+        } catch (_: RouteException.NoRoute) {
+            // Nothing went wrong, there just isn't a walking route, so trying again would change nothing.
+            RouteCompareUiState.Empty
+        } catch (e: Exception) {
+            RouteCompareUiState.Error(e.toFailure())
         }
         _compareState.value = state
         estimate.value = (state as? RouteCompareUiState.Success)?.comparison?.toEstimate()

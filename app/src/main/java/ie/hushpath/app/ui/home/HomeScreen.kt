@@ -99,6 +99,7 @@ import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.Place
 import ie.hushpath.app.ui.plan.PlanUiState
 import ie.hushpath.app.ui.plan.PlanViewModel
+import ie.hushpath.app.ui.plan.RouteCompareUiState
 import ie.hushpath.app.ui.plan.RouteEstimate
 import ie.hushpath.app.ui.plan.RoutePoint
 import ie.hushpath.app.ui.plan.SampleEstimate
@@ -126,6 +127,7 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val choices by viewModel.choices.collectAsStateWithLifecycle()
     val origin by viewModel.origin.collectAsStateWithLifecycle()
+    val routeState by viewModel.compareState.collectAsStateWithLifecycle()
 
     OriginLookupEffect(origin = origin, onLookUp = viewModel::refreshOrigin)
 
@@ -133,6 +135,8 @@ fun HomeScreen(
         uiState = uiState,
         choices = choices,
         origin = origin,
+        routeState = routeState,
+        onRetryRoute = viewModel::retryCompare,
         onChooseDestination = viewModel::chooseDestination,
         onClearDestination = viewModel::clearDestination,
         onChooseStart = viewModel::chooseStart,
@@ -162,7 +166,9 @@ private fun HomeContent(
     onNavigateToSettings: () -> Unit,
     onNavigateToFriends: () -> Unit,
     onNavigateToFeed: () -> Unit,
-    origin: Origin? = null
+    origin: Origin? = null,
+    routeState: RouteCompareUiState = RouteCompareUiState.Empty,
+    onRetryRoute: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
@@ -269,6 +275,8 @@ private fun HomeContent(
                     onStartClick = { choosingStart = true },
                     onClearStart = onClearStart,
                     estimate = success?.estimate,
+                    routeState = routeState,
+                    onRetryRoute = onRetryRoute,
                     canFindRoute = destination.point != null,
                     detour = choices.detour,
                     onDetourChange = onDetourChange,
@@ -539,6 +547,8 @@ private fun RouteOptionsSection(
     onFindQuietRoute: () -> Unit,
     modifier: Modifier = Modifier,
     canFindRoute: Boolean = true,
+    routeState: RouteCompareUiState = RouteCompareUiState.Empty,
+    onRetryRoute: () -> Unit = {},
     start: Place? = null,
     @StringRes originHint: Int? = null,
     onStartClick: () -> Unit = {},
@@ -587,11 +597,11 @@ private fun RouteOptionsSection(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = stringResource(
-                        R.string.home_estimate_detail,
-                        estimate.distanceKm,
-                        estimate.extraMinutes
-                    ),
+                    text = if (estimate.isSameRoute) {
+                        stringResource(R.string.home_estimate_same_route, estimate.distanceKm)
+                    } else {
+                        stringResource(R.string.home_estimate_detail, estimate.distanceKm, estimate.extraMinutes)
+                    },
                     modifier = Modifier
                         .alignByBaseline()
                         .weight(1f),
@@ -599,6 +609,10 @@ private fun RouteOptionsSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        } else if (canFindRoute) {
+            // No estimate: the route is loading, none exists, or loading it failed.
+            Spacer(modifier = Modifier.height(12.dp))
+            RouteStatus(routeState, onRetry = onRetryRoute)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -667,6 +681,43 @@ private fun RouteOptionsSection(
                 fontWeight = FontWeight.Bold
             )
         }
+    }
+}
+
+@Composable
+private fun RouteStatus(state: RouteCompareUiState, onRetry: () -> Unit) {
+    when (state) {
+        RouteCompareUiState.Loading -> Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(
+                text = stringResource(R.string.route_compare_loading),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        RouteCompareUiState.Empty -> Text(
+            text = stringResource(R.string.route_compare_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        // Nothing asks again by itself when the connection comes back, so the user can.
+        is RouteCompareUiState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(state.reason.message),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+            if (state.reason.canRetry) {
+                TextButton(onClick = onRetry) {
+                    Text(stringResource(R.string.route_compare_retry))
+                }
+            }
+        }
+        is RouteCompareUiState.Success -> Unit
     }
 }
 
