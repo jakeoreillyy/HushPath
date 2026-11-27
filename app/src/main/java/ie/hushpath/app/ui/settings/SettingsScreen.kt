@@ -50,9 +50,8 @@ fun SettingsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        // Keeps the title and cards clear of the system bars and any display cutout.
-                        .safeDrawingPadding()
-                        .padding(24.dp),
+                        .safeDrawingPadding(),
+                    contentPadding = PaddingValues(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 64.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     // Header
@@ -160,15 +159,46 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(stringResource(R.string.dark_theme_option), fontSize = 14.sp)
-                                    Text(stringResource(state.darkThemeOption.labelRes()), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+
+                                // Dark Theme Selection
+                                Text(
+                                    text = stringResource(R.string.dark_theme_option),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(modifier = Modifier.selectableGroup()) {
+                                    ThemeOption.entries.forEach { option ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 44.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .selectable(
+                                                    selected = option == state.darkThemeOption,
+                                                    role = Role.RadioButton,
+                                                    onClick = { viewModel.setThemeOption(option) }
+                                                ),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RadioButton(selected = option == state.darkThemeOption, onClick = null)
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Text(stringResource(option.labelRes()), fontSize = 14.sp)
+                                        }
+                                    }
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(stringResource(R.string.language_option), fontSize = 14.sp)
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                // Language Selection with Flags
+                                Text(
+                                    text = stringResource(R.string.language_option),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
                                 val shown = LocalConfiguration.current.locales[0].language
                                 val selected = AppLanguage.entries.firstOrNull { it.tag == shown } ?: AppLanguage.ENGLISH
                                 Column(modifier = Modifier.selectableGroup()) {
@@ -176,7 +206,7 @@ fun SettingsScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .heightIn(min = 48.dp)
+                                                .heightIn(min = 44.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .selectable(
                                                     selected = option == selected,
@@ -187,7 +217,7 @@ fun SettingsScreen(
                                         ) {
                                             RadioButton(selected = option == selected, onClick = null)
                                             Spacer(modifier = Modifier.width(12.dp))
-                                            Text(stringResource(option.labelRes()), fontSize = 14.sp)
+                                            Text("${option.flag}  " + stringResource(option.labelRes()), fontSize = 14.sp)
                                         }
                                     }
                                 }
@@ -221,6 +251,11 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    // Extra bottom spacing to ensure the final item scrolls fully into view clear of insets/navigation bars.
+                    item {
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
                 }
             }
         }
@@ -249,7 +284,12 @@ private fun SettingsSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            )
         )
     }
 }

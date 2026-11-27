@@ -23,7 +23,7 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
         FriendEntity::class,
         SharedWalkEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class HushPathDatabase : RoomDatabase() {
