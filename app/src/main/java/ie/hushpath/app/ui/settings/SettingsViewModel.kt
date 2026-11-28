@@ -43,8 +43,8 @@ class SettingsViewModel(
 
     private val _uiState = MutableStateFlow<SettingsUiState>(
         SettingsUiState.Success(
-            avoidSteps = true,
-            preferLitStreets = true,
+            avoidSteps = false,
+            preferLitStreets = false,
             preferParks = false,
             darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
             savedPlaces = listOf(SavedPlace.HOME, SavedPlace.WORK, SavedPlace.CAFE),

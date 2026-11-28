@@ -42,8 +42,8 @@ object WalksTable : Table("walks") {
 
 object UserPreferencesTable : Table("user_preferences") {
     val userId = varchar("user_id", 128).references(UsersTable.id)
-    val avoidSteps = bool("avoid_steps").default(true)
-    val litStreets = bool("lit_streets").default(true)
+    val avoidSteps = bool("avoid_steps").default(false)
+    val litStreets = bool("lit_streets").default(false)
     val preferParks = bool("prefer_parks").default(false)
     val avoidBusy = bool("avoid_busy").default(false)
     val defaultDetour = float("default_detour").default(1.5f)

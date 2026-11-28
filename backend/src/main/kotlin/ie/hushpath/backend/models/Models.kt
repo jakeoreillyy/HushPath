@@ -63,8 +63,8 @@ data class SharedWalkDto(
 
 @Serializable
 data class UserPreferencesDto(
-    val avoidSteps: Boolean = true,
-    val litStreets: Boolean = true,
+    val avoidSteps: Boolean = false,
+    val litStreets: Boolean = false,
     val preferParks: Boolean = false,
     val avoidBusy: Boolean = false,
     val defaultDetour: Float = 1.5f
