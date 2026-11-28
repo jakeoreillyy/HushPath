@@ -7,10 +7,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.os.LocaleListCompat
 import ie.hushpath.app.ui.navigation.AppNavHost
+import ie.hushpath.app.ui.settings.ThemeStore
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Apply the saved theme before the first frame, so a restart doesn't fall back to the phone's setting.
+        ThemeStore.init(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {

@@ -46,7 +46,7 @@ class SettingsViewModel(
             avoidSteps = false,
             preferLitStreets = false,
             preferParks = false,
-            darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
+            darkThemeOption = ThemeStore.load(),
             savedPlaces = listOf(SavedPlace.HOME, SavedPlace.WORK, SavedPlace.CAFE),
             userEmail = apiClient.currentUser?.email
         )
@@ -61,12 +61,10 @@ class SettingsViewModel(
                     if (prefs != null) {
                         val current = _uiState.value
                         if (current is SettingsUiState.Success) {
-                            val savedTheme = runCatching { ThemeOption.valueOf(prefs.themeOption) }.getOrDefault(ThemeOption.FOLLOW_SYSTEM)
                             _uiState.value = current.copy(
                                 avoidSteps = prefs.avoidSteps,
                                 preferLitStreets = prefs.litStreets,
                                 preferParks = prefs.preferParks,
-                                darkThemeOption = savedTheme,
                                 userEmail = apiClient.currentUser?.email
                             )
                         }
@@ -106,7 +104,7 @@ class SettingsViewModel(
             val newState = currentState.copy(darkThemeOption = option)
             _uiState.value = newState
             savePreferences(newState)
-            applyTheme(option)
+            ThemeStore.set(option)
         }
     }
 
@@ -143,15 +141,6 @@ class SettingsViewModel(
         apiClient.isGuest = true
         // Drop the email so the screen shows the signed-out state straight away.
         (_uiState.value as? SettingsUiState.Success)?.let { _uiState.value = it.copy(userEmail = null) }
-    }
-
-    private fun applyTheme(option: ThemeOption) {
-        val mode = when (option) {
-            ThemeOption.FOLLOW_SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            ThemeOption.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-            ThemeOption.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-        }
-        AppCompatDelegate.setDefaultNightMode(mode)
     }
 
     private fun savePreferences(state: SettingsUiState.Success) {
