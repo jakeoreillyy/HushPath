@@ -11,6 +11,7 @@ import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.PlaceSearch
 import ie.hushpath.app.data.places.PlaceSearchException
 import ie.hushpath.app.data.places.PlaceSuggestion
+import ie.hushpath.app.data.places.ReverseGeocoder
 import ie.hushpath.app.data.routing.RouteException
 import ie.hushpath.app.data.routing.RouteRepository
 import ie.hushpath.app.data.routing.metersBetween
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Fixed Dublin coordinates.
 enum class SavedPlace(
@@ -128,6 +130,9 @@ private const val CHOICES_KEY = "choices"
 // Fewer characters match too much to be worth a request.
 private const val MIN_SEARCH_LENGTH = 3
 
+// The most a map tap waits to learn what the spot is called, so a slow lookup doesn't hold up the route.
+private const val NAME_LOOKUP_TIMEOUT_MS = 1_500L
+
 // How long typing must pause before suggestions are requested, so a typed word is one request.
 private const val SEARCH_DEBOUNCE_MS = 300L
 
@@ -156,7 +161,8 @@ class PlanViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val locationProvider: LocationProvider,
     private val routeRepository: RouteRepository,
-    private val placeSearch: PlaceSearch
+    private val placeSearch: PlaceSearch,
+    private val reverseGeocoder: ReverseGeocoder
 ) : ViewModel() {
 
     private val _compareState = MutableStateFlow<RouteCompareUiState>(RouteCompareUiState.Empty)
@@ -282,6 +288,8 @@ class PlanViewModel(
     /** Makes [suggestion] the destination or start for [target], once its location is found. */
     fun pickSuggestion(target: SearchTarget, suggestion: PlaceSuggestion) {
         stopPick()
+        // Newer than a map tap for the same box still being named, which would otherwise replace it if named first.
+        taps.remove(target)?.cancel()
         pick = target to suggestion
         // Stops the search under way, so its answer can't replace the suggestions shown while this resolves.
         searchRequest.value = null
@@ -335,6 +343,32 @@ class PlanViewModel(
         shownRoute.value = (state as? RouteCompareUiState.Success)?.comparison
     }
 
+    // The map taps being named, by what each will become, so choosing something else for that can drop its tap.
+    private val taps = mutableMapOf<SearchTarget, Job>()
+
+    /** Makes the spot the user tapped the destination, named by its address or [fallbackName] if it has none. */
+    fun chooseDestinationAt(point: RoutePoint, fallbackName: String) =
+        chooseAt(SearchTarget.DESTINATION, point, fallbackName)
+
+    /** Makes the spot the user tapped the start, named by its address or [fallbackName] if it has none. */
+    fun chooseStartAt(point: RoutePoint, fallbackName: String) =
+        chooseAt(SearchTarget.START, point, fallbackName)
+
+    // Chosen once the name is known, so the route isn't asked for twice, once under each name.
+    private fun chooseAt(target: SearchTarget, point: RoutePoint, fallbackName: String) {
+        taps.remove(target)?.cancel()
+        taps[target] = viewModelScope.launch {
+            val name = withTimeoutOrNull(NAME_LOOKUP_TIMEOUT_MS) { reverseGeocoder.nameAt(point) } ?: fallbackName
+            // Named, so choosing below doesn't drop it as an older tap.
+            taps.remove(target)
+            val place = Place(name, point)
+            when (target) {
+                SearchTarget.DESTINATION -> chooseDestination(place)
+                SearchTarget.START -> chooseStart(place)
+            }
+        }
+    }
+
     // A new trip starts from the default route, so last trip's choice doesn't carry over.
     fun chooseDestination(place: Place) = choose(SearchTarget.DESTINATION) {
         it.copy(destination = place, route = TripChoices().route)
@@ -352,6 +386,7 @@ class PlanViewModel(
     // for it still being looked up, which would otherwise replace this choice when it's found.
     private fun choose(target: SearchTarget, change: (TripChoices) -> TripChoices) {
         if (pick?.first == target) clearSearch()
+        taps.remove(target)?.cancel()
         updateChoices(change)
     }
 

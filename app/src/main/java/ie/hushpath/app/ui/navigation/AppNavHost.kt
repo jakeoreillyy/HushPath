@@ -12,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ie.hushpath.app.data.location.AndroidLocationProvider
+import ie.hushpath.app.data.places.AndroidReverseGeocoder
 import ie.hushpath.app.data.places.sharedPlaceSearch
 import ie.hushpath.app.data.repository.HushPathRepository
 import ie.hushpath.app.data.routing.sharedRouteRepository
@@ -50,7 +51,8 @@ fun AppNavHost() {
             createSavedStateHandle(),
             AndroidLocationProvider(context),
             sharedRouteRepository(context),
-            sharedPlaceSearch(context)
+            sharedPlaceSearch(context),
+            AndroidReverseGeocoder(context)
         )
     }
 

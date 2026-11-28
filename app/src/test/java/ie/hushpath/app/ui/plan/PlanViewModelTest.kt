@@ -7,6 +7,7 @@ import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.PlaceSearch
 import ie.hushpath.app.data.places.PlaceSearchException
 import ie.hushpath.app.data.places.PlaceSuggestion
+import ie.hushpath.app.data.places.ReverseGeocoder
 import ie.hushpath.app.data.routing.RouteException
 import ie.hushpath.app.data.routing.RouteRepository
 import java.io.ByteArrayInputStream
@@ -87,6 +88,14 @@ private class FakePlaceSearch : PlaceSearch {
     }
 }
 
+/** Each lookup waits until the test answers it. */
+private class FakeReverseGeocoder : ReverseGeocoder {
+    val lookups = mutableListOf<Pair<RoutePoint, CompletableDeferred<String?>>>()
+
+    override suspend fun nameAt(point: RoutePoint): String? =
+        CompletableDeferred<String?>().also { lookups += point to it }.await()
+}
+
 private val PearseSuggestion = PlaceSuggestion(id = "pearse", title = "Pearse Station", subtitle = "Dublin 2")
 
 private val QuickerRoute = SampleRouteComparison.copy(
@@ -111,8 +120,9 @@ class PlanViewModelTest {
         savedState: SavedStateHandle = SavedStateHandle(),
         location: FakeLocationProvider = FakeLocationProvider(),
         routes: FakeRouteRepository = FakeRouteRepository(),
-        places: FakePlaceSearch = FakePlaceSearch()
-    ) = PlanViewModel(savedState, location, routes, places)
+        places: FakePlaceSearch = FakePlaceSearch(),
+        names: FakeReverseGeocoder = FakeReverseGeocoder()
+    ) = PlanViewModel(savedState, location, routes, places, names)
 
     // A view model that already knows where the user is, as the home screen would have arranged.
     private fun newViewModelAtHome(routes: FakeRouteRepository, savedState: SavedStateHandle = SavedStateHandle()): PlanViewModel {
@@ -926,6 +936,113 @@ class PlanViewModelTest {
         assertNull(viewModel.choices.value.destination)
         assertEquals(SearchTarget.DESTINATION, viewModel.search.value.target)
         assertEquals(SuggestionsUiState.Error(SearchFailure.OTHER), viewModel.suggestions())
+    }
+
+    @Test
+    fun aMapTapIsNamedByItsAddress() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+        assertNull(viewModel.choices.value.destination)
+        assertEquals(Station.point, names.lookups.single().first)
+        names.lookups.single().second.complete("12 Pearse Street")
+
+        assertEquals(Place("12 Pearse Street", Station.point), viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun aMapTapWithNoAddressKeepsTheFallbackName() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+
+        viewModel.chooseStartAt(Station.point!!, "Selected location")
+        names.lookups.single().second.complete(null)
+
+        assertEquals(Place("Selected location", Station.point), viewModel.choices.value.start)
+    }
+
+    @Test
+    fun aSlowLookupFallsBackAfterTheTimeout() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+        dispatcher.scheduler.advanceTimeBy(2_000)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(Place("Selected location", Station.point), viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun aMapTapIsOneRouteRequestNotOnePerName() {
+        val routes = FakeRouteRepository()
+        val names = FakeReverseGeocoder()
+        val location = FakeLocationProvider()
+        val viewModel = newViewModel(location = location, routes = routes, names = names)
+        viewModel.refreshOrigin()
+        location.lookups.single().complete(AtHome)
+
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+        settle()
+        assertTrue(routes.calls.isEmpty())
+        names.lookups.single().second.complete("12 Pearse Street")
+        settle()
+
+        assertEquals(Station.point, routes.calls.single().destination)
+    }
+
+    @Test
+    fun choosingAnotherDestinationDropsAMapTapStillBeingNamed() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+        viewModel.chooseDestination(Work)
+        names.lookups.single().second.complete("12 Pearse Street")
+
+        assertEquals(Work, viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun aMapTapForTheStartDoesNotDropADestinationPick() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+
+        viewModel.chooseStartAt(Station.point!!, "Selected location")
+        viewModel.chooseDestination(Work)
+        names.lookups.single().second.complete("12 Pearse Street")
+
+        assertEquals(Work, viewModel.choices.value.destination)
+        assertEquals("12 Pearse Street", viewModel.choices.value.start?.name)
+    }
+
+    @Test
+    fun aMapTapForTheStartDoesNotDropADestinationTapStillBeingNamed() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+        viewModel.chooseStartAt(Work.point!!, "Selected location")
+        names.lookups[0].second.complete("12 Pearse Street")
+        names.lookups[1].second.complete("Grafton Street")
+
+        assertEquals(Place("12 Pearse Street", Station.point), viewModel.choices.value.destination)
+        assertEquals(Place("Grafton Street", Work.point), viewModel.choices.value.start)
+    }
+
+    @Test
+    fun aPickAfterAMapTapWinsEvenIfTheTapIsNamedFirst() {
+        val names = FakeReverseGeocoder()
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places, names = names)
+
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+        names.lookups.single().second.complete("12 Pearse Street")
+        places.resolves.single().second.complete(Trinity)
+
+        assertEquals(Trinity, viewModel.choices.value.destination)
     }
 
     @Test

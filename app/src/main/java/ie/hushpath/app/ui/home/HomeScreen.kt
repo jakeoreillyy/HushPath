@@ -158,6 +158,8 @@ fun HomeScreen(
         onClearDestination = viewModel::clearDestination,
         onChooseStart = viewModel::chooseStart,
         onClearStart = viewModel::clearStart,
+        onChooseDestinationAt = viewModel::chooseDestinationAt,
+        onChooseStartAt = viewModel::chooseStartAt,
         onDetourChange = viewModel::setDetour,
         onSensoryOptionChange = viewModel::setSensoryOption,
         onFindQuietRoute = onFindQuietRoute,
@@ -176,6 +178,8 @@ private fun HomeContent(
     onClearDestination: () -> Unit,
     onChooseStart: (Place) -> Unit,
     onClearStart: () -> Unit,
+    onChooseDestinationAt: (RoutePoint, String) -> Unit,
+    onChooseStartAt: (RoutePoint, String) -> Unit,
     onDetourChange: (Float) -> Unit,
     onSensoryOptionChange: (SensoryOption, Boolean) -> Unit,
     onFindQuietRoute: () -> Unit,
@@ -235,14 +239,19 @@ private fun HomeContent(
             route = success?.route,
             // A tap sets the start while the picker asks for one, otherwise the destination while none is set.
             onPlaceClick = { point, name ->
-                val place = Place(name ?: resources.getString(R.string.home_selected_location), point)
+                // A labelled place has its name, a bare spot is named by its address once that is found.
+                val fallbackName = resources.getString(R.string.home_selected_location)
                 if (choosingStart) {
-                    onChooseStart(place)
+                    if (name != null) onChooseStart(Place(name, point)) else onChooseStartAt(point, fallbackName)
                     closeStartPicker()
                 } else if (choices.destination == null) {
                     focusManager.clearFocus()
                     onClearSearch()
-                    onChooseDestination(place)
+                    if (name != null) {
+                        onChooseDestination(Place(name, point))
+                    } else {
+                        onChooseDestinationAt(point, fallbackName)
+                    }
                 }
             }
         )
@@ -884,6 +893,8 @@ fun HomeScreenPreview() {
             onClearDestination = {},
             onChooseStart = {},
             onClearStart = {},
+            onChooseDestinationAt = { _, _ -> },
+            onChooseStartAt = { _, _ -> },
             onDetourChange = {},
             onSensoryOptionChange = { _, _ -> },
             onFindQuietRoute = {},
