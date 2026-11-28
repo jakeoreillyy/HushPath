@@ -26,6 +26,11 @@
     <string name="home_start_tap_map">Pick a place, or tap the map.</string>
     <string name="home_start_use_current">Use current location</string>
     <string name="home_start_cancel">Cancel</string>
+    <string name="home_start_search_placeholder">Search for a start</string>
+    <string name="place_search_searching">Searching…</string>
+    <string name="place_search_no_results">No places found</string>
+    <string name="place_search_error">Could not search places</string>
+    <string name="place_search_error_bad_key">Search is not set up correctly: the Maps key was rejected.</string>
     <string name="saved_place_home">Home</string>
     <string name="saved_place_work">Work</string>
     <string name="saved_place_cafe">Cafe</string>

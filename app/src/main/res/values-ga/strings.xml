@@ -26,6 +26,11 @@
     <string name="home_start_tap_map">Roghnaigh áit, nó tapáil an léarscáil.</string>
     <string name="home_start_use_current">Úsáid do shuíomh reatha</string>
     <string name="home_start_cancel">Cealaigh</string>
+    <string name="home_start_search_placeholder">Cuardaigh tús</string>
+    <string name="place_search_searching">Ag cuardach…</string>
+    <string name="place_search_no_results">Níor aimsíodh aon áit</string>
+    <string name="place_search_error">Níorbh fhéidir áiteanna a chuardach</string>
+    <string name="place_search_error_bad_key">Níl an cuardach socraithe i gceart: diúltaíodh don eochair Maps.</string>
     <string name="saved_place_home">Baile</string>
     <string name="saved_place_work">Obair</string>
     <string name="saved_place_cafe">Caifé</string>

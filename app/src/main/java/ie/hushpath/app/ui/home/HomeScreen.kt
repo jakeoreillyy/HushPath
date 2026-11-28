@@ -93,11 +93,13 @@ import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
 import ie.hushpath.app.data.location.FallbackReason
 import ie.hushpath.app.data.location.Origin
+import ie.hushpath.app.data.places.PlaceSuggestion
 import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.map.toRoutePoint
 import ie.hushpath.app.ui.plan.DEFAULT_DETOUR
 import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.Place
+import ie.hushpath.app.ui.plan.PlaceSearchUiState
 import ie.hushpath.app.ui.plan.PlanUiState
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
@@ -106,7 +108,9 @@ import ie.hushpath.app.ui.plan.RouteEstimate
 import ie.hushpath.app.ui.plan.RoutePoint
 import ie.hushpath.app.ui.plan.SampleEstimate
 import ie.hushpath.app.ui.plan.SavedPlace
+import ie.hushpath.app.ui.plan.SearchTarget
 import ie.hushpath.app.ui.plan.SensoryOption
+import ie.hushpath.app.ui.plan.SuggestionsUiState
 import ie.hushpath.app.ui.plan.TripChoices
 import ie.hushpath.app.ui.routecompare.RouteLines
 import ie.hushpath.app.ui.routecompare.MinRouteFitHeight
@@ -135,6 +139,7 @@ fun HomeScreen(
     val choices by viewModel.choices.collectAsStateWithLifecycle()
     val origin by viewModel.origin.collectAsStateWithLifecycle()
     val routeState by viewModel.compareState.collectAsStateWithLifecycle()
+    val search by viewModel.search.collectAsStateWithLifecycle()
 
     OriginLookupEffect(origin = origin, onLookUp = viewModel::refreshOrigin)
 
@@ -144,6 +149,11 @@ fun HomeScreen(
         origin = origin,
         routeState = routeState,
         onRetryRoute = viewModel::retryCompare,
+        search = search,
+        onSearchPlaces = viewModel::searchPlaces,
+        onPickSuggestion = viewModel::pickSuggestion,
+        onRetrySearch = viewModel::retrySearch,
+        onClearSearch = viewModel::clearSearch,
         onChooseDestination = viewModel::chooseDestination,
         onClearDestination = viewModel::clearDestination,
         onChooseStart = viewModel::chooseStart,
@@ -175,7 +185,12 @@ private fun HomeContent(
     onNavigateToFeed: () -> Unit,
     origin: Origin? = null,
     routeState: RouteCompareUiState = RouteCompareUiState.Empty,
-    onRetryRoute: () -> Unit = {}
+    onRetryRoute: () -> Unit = {},
+    search: PlaceSearchUiState = PlaceSearchUiState(),
+    onSearchPlaces: (SearchTarget, String) -> Unit = { _, _ -> },
+    onPickSuggestion: (SearchTarget, PlaceSuggestion) -> Unit = { _, _ -> },
+    onRetrySearch: () -> Unit = {},
+    onClearSearch: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
@@ -184,15 +199,31 @@ private fun HomeContent(
     var chipsHeight by remember { mutableStateOf(0.dp) }
 
     var query by rememberSaveable { mutableStateOf("") }
+    var startQuery by rememberSaveable { mutableStateOf("") }
 
     val success = uiState as? PlanUiState.Success
 
     // True while the panel asks where the walk starts, so the next map tap or saved place is the start.
     var choosingStart by rememberSaveable { mutableStateOf(false) }
+    // True once a suggestion is picked for the start, which is only chosen when its location is found.
+    var pickingStart by rememberSaveable { mutableStateOf(false) }
+
+    fun closeStartPicker() {
+        focusManager.clearFocus()
+        choosingStart = false
+        pickingStart = false
+        startQuery = ""
+        onClearSearch()
+    }
+
+    // The search is cleared once the picked start is found, even if it was already the start, so the picker closes then.
+    LaunchedEffect(search) {
+        if (pickingStart && search.target == null) closeStartPicker()
+    }
 
     BackHandler(enabled = choices.destination != null, onBack = onClearDestination)
     // Registered after, so back closes the start picker before it clears the destination.
-    BackHandler(enabled = choosingStart) { choosingStart = false }
+    BackHandler(enabled = choosingStart, onBack = ::closeStartPicker)
 
     Box(modifier = Modifier.fillMaxSize()) {
         HomeMap(
@@ -206,11 +237,11 @@ private fun HomeContent(
             onPlaceClick = { point, name ->
                 val place = Place(name ?: resources.getString(R.string.home_selected_location), point)
                 if (choosingStart) {
-                    focusManager.clearFocus()
                     onChooseStart(place)
-                    choosingStart = false
+                    closeStartPicker()
                 } else if (choices.destination == null) {
                     focusManager.clearFocus()
+                    onClearSearch()
                     onChooseDestination(place)
                 }
             }
@@ -241,21 +272,42 @@ private fun HomeContent(
             val originHint = origin?.fallbackReason?.hint()
             if (choosingStart) {
                 StartPickerSection(
+                    query = startQuery,
+                    onQueryChange = {
+                        startQuery = it
+                        onSearchPlaces(SearchTarget.START, it)
+                    },
+                    suggestions = search.suggestionsFor(SearchTarget.START),
+                    onPickSuggestion = {
+                        focusManager.clearFocus()
+                        pickingStart = true
+                        onPickSuggestion(SearchTarget.START, it)
+                    },
+                    onRetrySearch = onRetrySearch,
                     savedPlaces = success?.savedPlaces.orEmpty(),
                     onSavedPlaceClick = { place ->
                         onChooseStart(Place(resources.getString(place.label), place.point))
-                        choosingStart = false
+                        closeStartPicker()
                     },
                     onUseCurrentLocation = {
                         onClearStart()
-                        choosingStart = false
+                        closeStartPicker()
                     },
-                    onCancel = { choosingStart = false }
+                    onCancel = ::closeStartPicker
                 )
             } else if (destination == null) {
                 SearchSection(
                     query = query,
-                    onQueryChange = { query = it },
+                    onQueryChange = {
+                        query = it
+                        onSearchPlaces(SearchTarget.DESTINATION, it)
+                    },
+                    suggestions = search.suggestionsFor(SearchTarget.DESTINATION),
+                    onPickSuggestion = {
+                        focusManager.clearFocus()
+                        onPickSuggestion(SearchTarget.DESTINATION, it)
+                    },
+                    onRetrySearch = onRetrySearch,
                     savedPlaces = success?.savedPlaces.orEmpty(),
                     isLoading = uiState is PlanUiState.Loading,
                     start = choices.start,
@@ -265,12 +317,14 @@ private fun HomeContent(
                     onSearch = {
                         if (query.isNotBlank()) {
                             focusManager.clearFocus()
+                            onClearSearch()
                             // A typed name has no location.
                             onChooseDestination(Place(name = query.trim(), point = null))
                         }
                     },
                     onSavedPlaceClick = { place ->
                         focusManager.clearFocus()
+                        onClearSearch()
                         onChooseDestination(Place(resources.getString(place.label), place.point))
                     }
                 )
@@ -412,6 +466,10 @@ private fun HomePanel(
     }
 }
 
+// What address search found for one box, or nothing if the search is for the other box.
+private fun PlaceSearchUiState.suggestionsFor(target: SearchTarget) =
+    if (this.target == target) suggestions else SuggestionsUiState.Idle
+
 @Composable
 private fun SearchSection(
     query: String,
@@ -421,6 +479,9 @@ private fun SearchSection(
     onSearch: () -> Unit,
     onSavedPlaceClick: (SavedPlace) -> Unit,
     modifier: Modifier = Modifier,
+    suggestions: SuggestionsUiState = SuggestionsUiState.Idle,
+    onPickSuggestion: (PlaceSuggestion) -> Unit = {},
+    onRetrySearch: () -> Unit = {},
     start: Place? = null,
     @StringRes originHint: Int? = null,
     onStartClick: () -> Unit = {},
@@ -450,7 +511,10 @@ private fun SearchSection(
 
         StartRow(start = start, originHint = originHint, onClick = onStartClick, onClear = onClearStart)
 
-        if (isLoading) {
+        if (suggestions != SuggestionsUiState.Idle) {
+            // Takes the saved places' place while the user is looking for something else.
+            PlaceSuggestions(state = suggestions, onPick = onPickSuggestion, onRetry = onRetrySearch)
+        } else if (isLoading) {
             Spacer(modifier = Modifier.height(12.dp))
             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         } else if (savedPlaces.isNotEmpty()) {
@@ -507,6 +571,11 @@ private fun StartRow(
 
 @Composable
 private fun StartPickerSection(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    suggestions: SuggestionsUiState,
+    onPickSuggestion: (PlaceSuggestion) -> Unit,
+    onRetrySearch: () -> Unit,
     savedPlaces: List<SavedPlace>,
     onSavedPlaceClick: (SavedPlace) -> Unit,
     onUseCurrentLocation: () -> Unit,
@@ -525,7 +594,21 @@ private fun StartPickerSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (savedPlaces.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(stringResource(R.string.home_start_search_placeholder)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        if (suggestions != SuggestionsUiState.Idle) {
+            PlaceSuggestions(state = suggestions, onPick = onPickSuggestion, onRetry = onRetrySearch)
+        } else if (savedPlaces.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
             SavedPlaceChips(savedPlaces = savedPlaces, onSavedPlaceClick = onSavedPlaceClick)
         }
