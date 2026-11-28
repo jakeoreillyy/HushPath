@@ -141,12 +141,13 @@ fun HomeScreen(
     val routeState by viewModel.compareState.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
 
-    OriginLookupEffect(origin = origin, onLookUp = viewModel::refreshOrigin)
+    val locationAccess = OriginLookupEffect(origin = origin, onLookUp = viewModel::refreshOrigin)
 
     HomeContent(
         uiState = uiState,
         choices = choices,
         origin = origin,
+        locationAccess = locationAccess,
         routeState = routeState,
         onRetryRoute = viewModel::retryCompare,
         search = search,
@@ -188,6 +189,7 @@ private fun HomeContent(
     onNavigateToFriends: () -> Unit,
     onNavigateToFeed: () -> Unit,
     origin: Origin? = null,
+    locationAccess: LocationAccess = LocationAccess.On,
     routeState: RouteCompareUiState = RouteCompareUiState.Empty,
     onRetryRoute: () -> Unit = {},
     search: PlaceSearchUiState = PlaceSearchUiState(),
@@ -286,6 +288,7 @@ private fun HomeContent(
                         startQuery = it
                         onSearchPlaces(SearchTarget.START, it)
                     },
+                    locationAccess = locationAccess,
                     suggestions = search.suggestionsFor(SearchTarget.START),
                     onPickSuggestion = {
                         focusManager.clearFocus()
@@ -311,6 +314,7 @@ private fun HomeContent(
                         query = it
                         onSearchPlaces(SearchTarget.DESTINATION, it)
                     },
+                    locationAccess = locationAccess,
                     suggestions = search.suggestionsFor(SearchTarget.DESTINATION),
                     onPickSuggestion = {
                         focusManager.clearFocus()
@@ -395,6 +399,8 @@ private fun HomeMap(
     val density = LocalDensity.current
     // Null unless there is a real fix, which also means the permission was granted (the blue dot needs it).
     val myLocation = origin?.takeIf { it.fallbackReason == null }?.point
+    // The blue dot only needs the permission, so it shows as soon as that is granted, before the fix arrives.
+    val permissionGranted = origin != null && origin.fallbackReason != FallbackReason.PERMISSION_DENIED
     // Saved with the camera, so the map centres on the user once, not after every lookup or return to Home.
     var centredOnUser by rememberSaveable { mutableStateOf(false) }
 
@@ -425,7 +431,7 @@ private fun HomeMap(
     }
 
     GoogleMap(
-        properties = MapProperties(isMyLocationEnabled = myLocation != null),
+        properties = MapProperties(isMyLocationEnabled = permissionGranted),
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { mapHeight = with(density) { it.height.toDp() } }
@@ -488,6 +494,7 @@ private fun SearchSection(
     onSearch: () -> Unit,
     onSavedPlaceClick: (SavedPlace) -> Unit,
     modifier: Modifier = Modifier,
+    locationAccess: LocationAccess = LocationAccess.On,
     suggestions: SuggestionsUiState = SuggestionsUiState.Idle,
     onPickSuggestion: (PlaceSuggestion) -> Unit = {},
     onRetrySearch: () -> Unit = {},
@@ -508,7 +515,8 @@ private fun SearchSection(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.home_search_placeholder)) },
+            enabled = locationAccess.isOn,
+            placeholder = { Text(stringResource(locationAccess.placeholder(R.string.home_search_placeholder))) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
@@ -516,11 +524,13 @@ private fun SearchSection(
             keyboardActions = KeyboardActions(onSearch = { onSearch() })
         )
 
+        if (!locationAccess.isOn) TurnOnLocationButton(onClick = locationAccess.turnOn)
+
         Spacer(modifier = Modifier.height(4.dp))
 
         StartRow(start = start, originHint = originHint, onClick = onStartClick, onClear = onClearStart)
 
-        if (suggestions != SuggestionsUiState.Idle) {
+        if (suggestions != SuggestionsUiState.Idle && locationAccess.isOn) {
             // Takes the saved places' place while the user is looking for something else.
             PlaceSuggestions(state = suggestions, onPick = onPickSuggestion, onRetry = onRetrySearch)
         } else if (isLoading) {
@@ -582,6 +592,7 @@ private fun StartRow(
 private fun StartPickerSection(
     query: String,
     onQueryChange: (String) -> Unit,
+    locationAccess: LocationAccess,
     suggestions: SuggestionsUiState,
     onPickSuggestion: (PlaceSuggestion) -> Unit,
     onRetrySearch: () -> Unit,
@@ -609,13 +620,16 @@ private fun StartPickerSection(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.home_start_search_placeholder)) },
+            enabled = locationAccess.isOn,
+            placeholder = { Text(stringResource(locationAccess.placeholder(R.string.home_start_search_placeholder))) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp)
         )
 
-        if (suggestions != SuggestionsUiState.Idle) {
+        if (!locationAccess.isOn) TurnOnLocationButton(onClick = locationAccess.turnOn)
+
+        if (suggestions != SuggestionsUiState.Idle && locationAccess.isOn) {
             PlaceSuggestions(state = suggestions, onPick = onPickSuggestion, onRetry = onRetrySearch)
         } else if (savedPlaces.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -631,6 +645,25 @@ private fun StartPickerSection(
                 Text(stringResource(R.string.home_start_cancel))
             }
         }
+    }
+}
+
+// A search box's placeholder, or why it is locked.
+@StringRes
+private fun LocationAccess.placeholder(@StringRes whenOn: Int) =
+    if (isOn) whenOn else R.string.home_search_needs_location
+
+// Search is locked until the user allows precise location. The map can still be moved around meanwhile.
+@Composable
+private fun TurnOnLocationButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) {
+        Icon(
+            painter = painterResource(R.drawable.ic_my_location),
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.IconSize)
+        )
+        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.home_turn_on_location))
     }
 }
 

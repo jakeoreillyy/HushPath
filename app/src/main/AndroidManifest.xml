@@ -3,7 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Where the walk starts. Both are asked together so the user can allow just approximate location. -->
+    <!-- Where the walk starts. The app only uses precise location. Android 12 and later only show the
+         permission dialog when the coarse permission is declared with it, and then let the user pick approximate. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 

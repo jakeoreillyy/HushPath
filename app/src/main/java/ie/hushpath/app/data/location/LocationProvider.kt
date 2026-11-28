@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -42,32 +41,32 @@ private const val FIX_TIMEOUT_MS = 5_000L
 // An older last known fix could be from somewhere else entirely, so the city centre is used instead.
 private const val MAX_LAST_FIX_AGE_MS = 10 * 60_000L
 
+/** True if the user allowed precise location. Allowing only approximate location is not enough. */
+fun hasPreciseLocationPermission(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
 /** Reads the device location with the platform [LocationManager], so no Play services are needed. */
 class AndroidLocationProvider(context: Context) : LocationProvider {
 
     private val context = context.applicationContext
 
     override suspend fun currentOrigin(): Origin {
-        val fine = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
-        val coarse = isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        // Only precise location counts. Approximate location, which Android 12 lets the user pick instead,
+        // is treated as no permission, because a blurred start would give a route from the wrong street.
+        val precise = hasPreciseLocationPermission(context)
         val manager = context.getSystemService(LocationManager::class.java)
         val locationOn = manager != null && LocationManagerCompat.isLocationEnabled(manager)
 
-        val fix = if ((fine || coarse) && locationOn) findFix(manager, fine) else null
-        return chooseOrigin(permissionGranted = fine || coarse, locationOn = locationOn, fix = fix)
+        val fix = if (precise && locationOn) findFix(manager) else null
+        return chooseOrigin(permissionGranted = precise, locationOn = locationOn, fix = fix)
     }
 
-    private fun isGranted(permission: String) =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-
-    // Network is quick and works with approximate location. GPS needs the precise permission before
-    // Android 12; from then on it works with approximate location too and the fix comes back blurred.
+    // Network is quick, and GPS is the more exact of the two when it has a fix.
     @SuppressLint("MissingPermission")
-    private suspend fun findFix(manager: LocationManager, fine: Boolean): RoutePoint? {
-        val providers = buildList {
-            add(LocationManager.NETWORK_PROVIDER)
-            if (fine || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.GPS_PROVIDER)
-        }.filter { manager.isProviderEnabled(it) }
+    private suspend fun findFix(manager: LocationManager): RoutePoint? {
+        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { manager.isProviderEnabled(it) }
 
         return try {
             providers.firstNotNullOfOrNull { provider ->

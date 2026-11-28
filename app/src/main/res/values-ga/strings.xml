@@ -18,7 +18,7 @@
     <string name="home_where_to">Cá bhfuil tú ag dul?</string>
     <string name="home_search_placeholder">Cuardaigh seoladh i mBaile Átha Cliath</string>
     <string name="home_from_current_location">Ó do shuíomh reatha</string>
-    <string name="home_origin_permission_denied">Tá cead suímh múchta. Ag tosú ó lár chathair Bhaile Átha Cliath. Tapáil chun tús a roghnú.</string>
+    <string name="home_origin_permission_denied">Tá cead suímh chruinn múchta. Ag tosú ó lár chathair Bhaile Átha Cliath. Tapáil chun tús a roghnú.</string>
     <string name="home_origin_location_off">Tá an suíomh múchta. Ag tosú ó lár chathair Bhaile Átha Cliath. Tapáil chun tús a roghnú.</string>
     <string name="home_origin_unavailable">Ní féidir do shuíomh a aimsiú. Ag tosú ó lár chathair Bhaile Átha Cliath. Tapáil chun tús a roghnú.</string>
     <string name="home_start_from">Tús: %1$s</string>
@@ -27,6 +27,8 @@
     <string name="home_start_use_current">Úsáid do shuíomh reatha</string>
     <string name="home_start_cancel">Cealaigh</string>
     <string name="home_start_search_placeholder">Cuardaigh tús</string>
+    <string name="home_search_needs_location">Cuir suíomh cruinn ar siúl chun cuardach a dhéanamh</string>
+    <string name="home_turn_on_location">Cuir an suíomh ar siúl</string>
     <string name="place_search_searching">Ag cuardach…</string>
     <string name="place_search_no_results">Níor aimsíodh aon áit</string>
     <string name="place_search_error">Níorbh fhéidir áiteanna a chuardach</string>

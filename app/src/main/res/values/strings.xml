@@ -18,7 +18,7 @@
     <string name="home_where_to">Where to?</string>
     <string name="home_search_placeholder">Search a Dublin address</string>
     <string name="home_from_current_location">From current location</string>
-    <string name="home_origin_permission_denied">Location permission is off. Starting from Dublin city centre. Tap to choose a start.</string>
+    <string name="home_origin_permission_denied">Precise location permission is off. Starting from Dublin city centre. Tap to choose a start.</string>
     <string name="home_origin_location_off">Location is turned off. Starting from Dublin city centre. Tap to choose a start.</string>
     <string name="home_origin_unavailable">Can\'t find your location. Starting from Dublin city centre. Tap to choose a start.</string>
     <string name="home_start_from">Start: %1$s</string>
@@ -27,6 +27,8 @@
     <string name="home_start_use_current">Use current location</string>
     <string name="home_start_cancel">Cancel</string>
     <string name="home_start_search_placeholder">Search for a start</string>
+    <string name="home_search_needs_location">Turn on precise location to search</string>
+    <string name="home_turn_on_location">Turn on location</string>
     <string name="place_search_searching">Searching…</string>
     <string name="place_search_no_results">No places found</string>
     <string name="place_search_error">Could not search places</string>

@@ -25,11 +25,13 @@ import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
+import ie.hushpath.app.data.location.hasPreciseLocationPermission
 import ie.hushpath.app.data.api.ClientShareWalkRequest
 import ie.hushpath.app.data.api.HushPathApiClient
 import ie.hushpath.app.data.api.SESSION_EXPIRED
@@ -125,6 +127,8 @@ fun ActiveWalkScreen(
                 .fillMaxSize()
                 .onSizeChanged { mapHeight = with(density) { it.height.toDp() } },
             cameraPositionState = cameraPositionState,
+            // The blue dot where the user is. The map throws if it's turned on without the permission.
+            properties = MapProperties(isMyLocationEnabled = hasPreciseLocationPermission(context)),
             contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
             uiSettings = MapUiSettings(zoomControlsEnabled = false),
             mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM,
