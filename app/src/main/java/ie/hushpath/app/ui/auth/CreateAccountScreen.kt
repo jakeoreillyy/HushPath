@@ -151,7 +151,7 @@ fun CreateAccountScreen(
                     errorMessage = null
                     scope.launch {
                         val response = HushPathApiClient.instance.register(
-                            ClientAuthRequest(email = email.trim(), password = password, username = firstName.trim())
+                            ClientAuthRequest(email = email.trim(), password = password, username = "${firstName.trim()} ${lastName.trim()}".trim())
                         )
                         isLoading = false
                         if (response.success && response.data != null) {
