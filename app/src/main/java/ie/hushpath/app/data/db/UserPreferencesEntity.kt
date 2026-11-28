@@ -7,9 +7,10 @@ import androidx.room.PrimaryKey
 data class UserPreferencesEntity(
     @PrimaryKey
     val userId: String,
-    val avoidSteps: Boolean,
-    val litStreets: Boolean,
-    val preferParks: Boolean,
-    val avoidBusy: Boolean,
-    val defaultDetour: Float
+    val avoidSteps: Boolean = false,
+    val litStreets: Boolean = false,
+    val preferParks: Boolean = false,
+    val avoidBusy: Boolean = false,
+    val defaultDetour: Float = 1.5f,
+    val themeOption: String = "FOLLOW_SYSTEM"
 )
