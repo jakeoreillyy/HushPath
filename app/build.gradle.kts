@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     alias(libs.plugins.kotlinSerialization)
 }
 
@@ -16,6 +17,12 @@ val localProperties = Properties().apply {
 // A missing, blank or still-copied-from-the-example key means "no key": routing falls back to mock data.
 val mapsApiKey = localProperties.getProperty("MAPS_API_KEY", "").trim()
 val hasMapsKey = mapsApiKey.isNotEmpty() && !mapsApiKey.startsWith("<")
+
+// Room writes a JSON schema per database version here; commit them so migrations can be written
+// against them. The Room plugin also adds them to androidTest assets for MigrationTestHelper.
+room {
+    schemaDirectory("$projectDir/schemas")
+}
 
 android {
     namespace = "ie.hushpath.app"
