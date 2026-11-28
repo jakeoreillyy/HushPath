@@ -27,7 +27,6 @@
     <string name="home_start_use_current">Use current location</string>
     <string name="home_start_cancel">Cancel</string>
     <string name="home_start_search_placeholder">Search for a start</string>
-    <string name="home_search_needs_location">Turn on precise location to search</string>
     <string name="home_turn_on_location">Turn on location</string>
     <string name="place_search_searching">Searching…</string>
     <string name="place_search_no_results">No places found</string>

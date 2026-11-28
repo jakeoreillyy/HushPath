@@ -515,8 +515,7 @@ private fun SearchSection(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            enabled = locationAccess.isOn,
-            placeholder = { Text(stringResource(locationAccess.placeholder(R.string.home_search_placeholder))) },
+            placeholder = { Text(stringResource(R.string.home_search_placeholder)) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
@@ -530,7 +529,7 @@ private fun SearchSection(
 
         StartRow(start = start, originHint = originHint, onClick = onStartClick, onClear = onClearStart)
 
-        if (suggestions != SuggestionsUiState.Idle && locationAccess.isOn) {
+        if (suggestions != SuggestionsUiState.Idle) {
             // Takes the saved places' place while the user is looking for something else.
             PlaceSuggestions(state = suggestions, onPick = onPickSuggestion, onRetry = onRetrySearch)
         } else if (isLoading) {
@@ -620,8 +619,7 @@ private fun StartPickerSection(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            enabled = locationAccess.isOn,
-            placeholder = { Text(stringResource(locationAccess.placeholder(R.string.home_start_search_placeholder))) },
+            placeholder = { Text(stringResource(R.string.home_start_search_placeholder)) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp)
@@ -629,7 +627,7 @@ private fun StartPickerSection(
 
         if (!locationAccess.isOn) TurnOnLocationButton(onClick = locationAccess.turnOn)
 
-        if (suggestions != SuggestionsUiState.Idle && locationAccess.isOn) {
+        if (suggestions != SuggestionsUiState.Idle) {
             PlaceSuggestions(state = suggestions, onPick = onPickSuggestion, onRetry = onRetrySearch)
         } else if (savedPlaces.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -648,12 +646,7 @@ private fun StartPickerSection(
     }
 }
 
-// A search box's placeholder, or why it is locked.
-@StringRes
-private fun LocationAccess.placeholder(@StringRes whenOn: Int) =
-    if (isOn) whenOn else R.string.home_search_needs_location
-
-// Search is locked until the user allows precise location. The map can still be moved around meanwhile.
+// Optional: search works without location (biased to Dublin), but routes then start from the city centre.
 @Composable
 private fun TurnOnLocationButton(onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) {

@@ -27,7 +27,6 @@
     <string name="home_start_use_current">Úsáid do shuíomh reatha</string>
     <string name="home_start_cancel">Cealaigh</string>
     <string name="home_start_search_placeholder">Cuardaigh tús</string>
-    <string name="home_search_needs_location">Cuir suíomh cruinn ar siúl chun cuardach a dhéanamh</string>
     <string name="home_turn_on_location">Cuir an suíomh ar siúl</string>
     <string name="place_search_searching">Ag cuardach…</string>
     <string name="place_search_no_results">Níor aimsíodh aon áit</string>
