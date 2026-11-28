@@ -37,8 +37,9 @@ data class AcceptFriendDto(
 data class FriendDto(
     val id: String,
     val username: String,
-    val email: String,
-    val status: String // PENDING, ACCEPTED
+    val email: String, // blank on a request the current user sent until it is ACCEPTED
+    val status: String, // PENDING, ACCEPTED
+    val outgoing: Boolean // true when the current user sent the request
 )
 
 @Serializable

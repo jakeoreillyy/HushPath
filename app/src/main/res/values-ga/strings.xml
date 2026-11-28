@@ -27,7 +27,6 @@
     <string name="home_start_use_current">Úsáid do shuíomh reatha</string>
     <string name="home_start_cancel">Cealaigh</string>
     <string name="home_start_search_placeholder">Cuardaigh tús</string>
-    <string name="home_search_needs_location">Cuir suíomh cruinn ar siúl chun cuardach a dhéanamh</string>
     <string name="home_turn_on_location">Cuir an suíomh ar siúl</string>
     <string name="place_search_searching">Ag cuardach…</string>
     <string name="place_search_no_results">Níor aimsíodh aon áit</string>
@@ -67,6 +66,7 @@
     <string name="route_park_loop">Timpeallán na Páirce</string>
     <string name="route_college_to_library">Coláiste go Leabharlann</string>
     <string name="score_format">Scór %d</string>
+    <string name="walk_route_format">%1$s go %2$s</string>
 
     <string name="settings_title">Socruithe</string>
     <string name="account_section">Cuntas</string>
@@ -140,6 +140,7 @@
     <string name="add_friend_placeholder">Ríomhphost nó ainm úsáideora</string>
     <string name="add_friend_button">Cuir cara leis</string>
     <string name="accept_button">Glac leis</string>
+    <string name="requested_label">Iarrtha</string>
     <string name="guest_community_guard">Logáil isteach chun ceangal le cairde, bealaí a roinnt, agus gníomhaíocht an phobail a fheiceáil.</string>
     <string name="sign_in_button">Logáil isteach</string>
     <string name="feed_title">Gníomhaíocht Cairde</string>

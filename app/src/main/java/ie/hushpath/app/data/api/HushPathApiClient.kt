@@ -31,7 +31,7 @@ data class ClientFriendRequestDto(val targetEmailOrUsername: String)
 data class ClientAcceptFriendDto(val friendId: String)
 
 @Serializable
-data class ClientFriendDto(val id: String, val username: String, val email: String, val status: String)
+data class ClientFriendDto(val id: String, val username: String, val email: String, val status: String, val outgoing: Boolean = false)
 
 @Serializable
 data class ClientShareWalkRequest(
@@ -87,7 +87,12 @@ class HushPathApiClient(
     var currentUser: ClientUserDto? = null
     var isGuest: Boolean = false
 
+    // Owner of locally stored data: the signed-in user's id, or a shared bucket for guests.
+    val localUserId: String
+        get() = currentUser?.id ?: GUEST_USER_ID
+
     companion object {
+        const val GUEST_USER_ID = "local_user"
         val instance = HushPathApiClient()
     }
 

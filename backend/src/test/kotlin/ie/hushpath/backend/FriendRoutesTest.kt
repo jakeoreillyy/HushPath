@@ -88,6 +88,26 @@ class FriendRoutesTest {
     }
 
     @Test
+    fun pendingRequestsSayWhoSentThemAndHideTheRecipientsEmailUntilAccepted() = testApplication {
+        application { module() }
+        val client = jsonClient()
+        val alice = client.registerUser("alice@hushpath.ie", "alice")
+        val bob = client.registerUser("bob@hushpath.ie", "bob")
+        client.sendRequest(alice.token, "bob")
+
+        val aliceView = client.get("/friends") { bearerAuth(alice.token) }.body<ApiResponse<List<FriendDto>>>().data!!.single()
+        val bobView = client.get("/friends") { bearerAuth(bob.token) }.body<ApiResponse<List<FriendDto>>>().data!!.single()
+        assertEquals(true, aliceView.outgoing)
+        assertEquals(false, bobView.outgoing)
+        assertEquals("", aliceView.email)
+        assertEquals("alice@hushpath.ie", bobView.email)
+
+        client.accept(bob.token, alice.user.id)
+        val accepted = client.get("/friends") { bearerAuth(alice.token) }.body<ApiResponse<List<FriendDto>>>().data!!.single()
+        assertEquals("bob@hushpath.ie", accepted.email)
+    }
+
+    @Test
     fun reverseRequestIsRejectedWhileOneIsPending() = testApplication {
         application { module() }
         val client = jsonClient()

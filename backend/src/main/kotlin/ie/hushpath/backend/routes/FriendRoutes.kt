@@ -86,7 +86,8 @@ fun Route.friendRoutes() {
                     }.toList()
 
                     rows.mapNotNull { row ->
-                        val otherUserId = if (row[FriendsTable.userId] == userId) row[FriendsTable.friendId] else row[FriendsTable.userId]
+                        val outgoing = row[FriendsTable.userId] == userId
+                        val otherUserId = if (outgoing) row[FriendsTable.friendId] else row[FriendsTable.userId]
                         val status = row[FriendsTable.status]
 
                         val userRow = UsersTable.selectAll().where { UsersTable.id eq otherUserId }.singleOrNull()
@@ -94,8 +95,11 @@ fun Route.friendRoutes() {
                             FriendDto(
                                 id = userRow[UsersTable.id],
                                 username = userRow[UsersTable.username],
-                                email = userRow[UsersTable.email],
-                                status = status
+                                // The sender only sees the recipient's email once accepted; the recipient
+                                // always sees the sender's, since usernames aren't unique.
+                                email = if (outgoing && status != "ACCEPTED") "" else userRow[UsersTable.email],
+                                status = status,
+                                outgoing = outgoing
                             )
                         } else null
                     }

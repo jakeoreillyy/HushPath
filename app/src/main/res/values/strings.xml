@@ -27,7 +27,6 @@
     <string name="home_start_use_current">Use current location</string>
     <string name="home_start_cancel">Cancel</string>
     <string name="home_start_search_placeholder">Search for a start</string>
-    <string name="home_search_needs_location">Turn on precise location to search</string>
     <string name="home_turn_on_location">Turn on location</string>
     <string name="place_search_searching">Searching…</string>
     <string name="place_search_no_results">No places found</string>
@@ -68,6 +67,7 @@
     <string name="route_park_loop">Park loop</string>
     <string name="route_college_to_library">College to Library</string>
     <string name="score_format">Score %d</string>
+    <string name="walk_route_format">%1$s to %2$s</string>
 
     <string name="settings_title">Settings</string>
     <string name="account_section">Account</string>
@@ -141,6 +141,7 @@
     <string name="add_friend_placeholder">Email or username</string>
     <string name="add_friend_button">Add friend</string>
     <string name="accept_button">Accept</string>
+    <string name="requested_label">Requested</string>
     <string name="guest_community_guard">Sign in to connect with friends, share routes, and view community activity.</string>
     <string name="sign_in_button">Sign in</string>
     <string name="feed_title">Friend Activity Feed</string>
