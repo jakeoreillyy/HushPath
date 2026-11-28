@@ -55,8 +55,8 @@ data class ClientSharedWalkDto(
 
 @Serializable
 data class ClientUserPreferencesDto(
-    val avoidSteps: Boolean = true,
-    val litStreets: Boolean = true,
+    val avoidSteps: Boolean = false,
+    val litStreets: Boolean = false,
     val preferParks: Boolean = false,
     val avoidBusy: Boolean = false,
     val defaultDetour: Float = 1.5f
@@ -99,6 +99,7 @@ class HushPathApiClient(
     }
 
     private val client = HttpClient(engine) {
+        expectSuccess = false
         install(ContentNegotiation) {
             json(Json {
                 ignoreUnknownKeys = true
@@ -129,11 +130,14 @@ class HushPathApiClient(
                 if (authenticated && response.status == HttpStatusCode.Unauthorized) {
                     if (authToken == sentToken) authToken = null
                     return ClientApiResponse(false, code = SESSION_EXPIRED)
-                } else {
-                    return response.body()
+                }
+                val body = runCatching { response.body<ClientApiResponse<T>>() }.getOrNull()
+                if (body != null) {
+                    return body
                 }
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
+                android.util.Log.e("HushPathApi", "Request failed for $url", e)
                 lastResult = ClientApiResponse(false)
             }
         }

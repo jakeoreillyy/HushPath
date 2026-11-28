@@ -17,7 +17,10 @@ import kotlinx.coroutines.launch
 // The state holds data only. The screen turns these into text with string resources.
 enum class ThemeOption { FOLLOW_SYSTEM, LIGHT, DARK }
 
-enum class AppLanguage(val tag: String) { ENGLISH("en"), IRISH("ga") }
+enum class AppLanguage(val tag: String, val flag: String) {
+    ENGLISH("en", "🇬🇧"),
+    IRISH("ga", "🇮🇪")
+}
 
 sealed interface SettingsUiState {
     object Loading : SettingsUiState
@@ -40,8 +43,8 @@ class SettingsViewModel(
 
     private val _uiState = MutableStateFlow<SettingsUiState>(
         SettingsUiState.Success(
-            avoidSteps = true,
-            preferLitStreets = true,
+            avoidSteps = false,
+            preferLitStreets = false,
             preferParks = false,
             darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
             savedPlaces = listOf(SavedPlace.HOME, SavedPlace.WORK, SavedPlace.CAFE),
@@ -58,10 +61,12 @@ class SettingsViewModel(
                     if (prefs != null) {
                         val current = _uiState.value
                         if (current is SettingsUiState.Success) {
+                            val savedTheme = runCatching { ThemeOption.valueOf(prefs.themeOption) }.getOrDefault(ThemeOption.FOLLOW_SYSTEM)
                             _uiState.value = current.copy(
                                 avoidSteps = prefs.avoidSteps,
                                 preferLitStreets = prefs.litStreets,
                                 preferParks = prefs.preferParks,
+                                darkThemeOption = savedTheme,
                                 userEmail = apiClient.currentUser?.email
                             )
                         }
@@ -94,6 +99,16 @@ class SettingsViewModel(
     // AppCompat saves the language choice and applies it to the app.
     fun setLanguage(language: AppLanguage) =
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
+
+    fun setThemeOption(option: ThemeOption) {
+        val currentState = _uiState.value
+        if (currentState is SettingsUiState.Success) {
+            val newState = currentState.copy(darkThemeOption = option)
+            _uiState.value = newState
+            savePreferences(newState)
+            applyTheme(option)
+        }
+    }
 
     fun toggleAvoidSteps(value: Boolean) {
         val currentState = _uiState.value
@@ -128,6 +143,15 @@ class SettingsViewModel(
         apiClient.isGuest = true
     }
 
+    private fun applyTheme(option: ThemeOption) {
+        val mode = when (option) {
+            ThemeOption.FOLLOW_SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            ThemeOption.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+            ThemeOption.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+        }
+        AppCompatDelegate.setDefaultNightMode(mode)
+    }
+
     private fun savePreferences(state: SettingsUiState.Success) {
         savePreferencesToDb(state)
         // Sync preferences to backend if authenticated
@@ -156,7 +180,8 @@ class SettingsViewModel(
                         litStreets = state.preferLitStreets,
                         preferParks = state.preferParks,
                         avoidBusy = false,
-                        defaultDetour = 1.5f
+                        defaultDetour = 1.5f,
+                        themeOption = state.darkThemeOption.name
                     )
                 )
             }
