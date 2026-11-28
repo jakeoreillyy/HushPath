@@ -109,6 +109,7 @@ val SampleFriendsState = FriendsUiState.Success(
         ClientFriendDto("2", "sarah_p", "sarah@example.com", "ACCEPTED")
     ),
     pendingRequests = listOf(
-        ClientFriendDto("3", "charlie_h", "charlie@example.com", "PENDING")
+        ClientFriendDto("3", "charlie_h", "charlie@example.com", "PENDING"),
+        ClientFriendDto("4", "dana_k", "", "PENDING", outgoing = true)
     )
 )

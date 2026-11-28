@@ -31,7 +31,7 @@ data class ClientFriendRequestDto(val targetEmailOrUsername: String)
 data class ClientAcceptFriendDto(val friendId: String)
 
 @Serializable
-data class ClientFriendDto(val id: String, val username: String, val email: String, val status: String)
+data class ClientFriendDto(val id: String, val username: String, val email: String, val status: String, val outgoing: Boolean = false)
 
 @Serializable
 data class ClientShareWalkRequest(

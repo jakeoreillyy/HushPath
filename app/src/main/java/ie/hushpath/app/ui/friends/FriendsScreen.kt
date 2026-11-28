@@ -254,10 +254,21 @@ private fun PendingRequestCard(friend: ClientFriendDto, onAccept: () -> Unit) {
         ) {
             Column {
                 Text(text = friend.username, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(text = friend.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                // Shown on incoming requests so the user can check who is asking.
+                if (!friend.outgoing) {
+                    Text(text = friend.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
-            Button(onClick = onAccept, shape = RoundedCornerShape(8.dp)) {
-                Text(stringResource(R.string.accept_button))
+            if (friend.outgoing) {
+                Text(
+                    text = stringResource(R.string.requested_label),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            } else {
+                Button(onClick = onAccept, shape = RoundedCornerShape(8.dp)) {
+                    Text(stringResource(R.string.accept_button))
+                }
             }
         }
     }

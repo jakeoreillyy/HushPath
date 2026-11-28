@@ -140,6 +140,7 @@
     <string name="add_friend_placeholder">Ríomhphost nó ainm úsáideora</string>
     <string name="add_friend_button">Cuir cara leis</string>
     <string name="accept_button">Glac leis</string>
+    <string name="requested_label">Iarrtha</string>
     <string name="guest_community_guard">Logáil isteach chun ceangal le cairde, bealaí a roinnt, agus gníomhaíocht an phobail a fheiceáil.</string>
     <string name="sign_in_button">Logáil isteach</string>
     <string name="feed_title">Gníomhaíocht Cairde</string>

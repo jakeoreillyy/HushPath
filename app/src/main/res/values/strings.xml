@@ -141,6 +141,7 @@
     <string name="add_friend_placeholder">Email or username</string>
     <string name="add_friend_button">Add friend</string>
     <string name="accept_button">Accept</string>
+    <string name="requested_label">Requested</string>
     <string name="guest_community_guard">Sign in to connect with friends, share routes, and view community activity.</string>
     <string name="sign_in_button">Sign in</string>
     <string name="feed_title">Friend Activity Feed</string>
