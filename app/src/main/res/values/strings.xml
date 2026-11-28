@@ -67,6 +67,7 @@
     <string name="route_park_loop">Park loop</string>
     <string name="route_college_to_library">College to Library</string>
     <string name="score_format">Score %d</string>
+    <string name="walk_route_format">%1$s to %2$s</string>
 
     <string name="settings_title">Settings</string>
     <string name="account_section">Account</string>

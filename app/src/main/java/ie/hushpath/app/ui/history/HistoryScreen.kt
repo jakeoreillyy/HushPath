@@ -1,6 +1,7 @@
 package ie.hushpath.app.ui.history
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +22,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
 
-data class WalkItem(val dayLabel: String, val routeTitle: String, val score: Int?)
+// Day name and route title are resolved in the composable so they follow the app language.
+data class WalkItem(
+    @StringRes val dayLabelRes: Int,
+    val startLocation: String,
+    val destination: String,
+    val score: Int?
+)
 
 sealed interface HistoryUiState {
     data object Empty : HistoryUiState
@@ -42,9 +49,9 @@ private val SampleHistory = HistoryUiState.Success(
         Pair(R.string.day_sun, 70)
     ),
     walks = listOf(
-        WalkItem("Mon", "Home to Work", 84),
-        WalkItem("Sat", "Park loop", 91),
-        WalkItem("Wed", "College to Library", 78)
+        WalkItem(R.string.day_mon, "Home", "Work", 84),
+        WalkItem(R.string.day_sat, "Park", "Park", 91),
+        WalkItem(R.string.day_wed, "College", "Library", 78)
     )
 )
 
@@ -184,14 +191,14 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                             ) {
                                 Column {
                                     Text(
-                                        text = walk.dayLabel,
+                                        text = stringResource(walk.dayLabelRes),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = walk.routeTitle,
+                                        text = stringResource(R.string.walk_route_format, walk.startLocation, walk.destination),
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -66,6 +66,7 @@
     <string name="route_park_loop">Timpeallán na Páirce</string>
     <string name="route_college_to_library">Coláiste go Leabharlann</string>
     <string name="score_format">Scór %d</string>
+    <string name="walk_route_format">%1$s go %2$s</string>
 
     <string name="settings_title">Socruithe</string>
     <string name="account_section">Cuntas</string>
