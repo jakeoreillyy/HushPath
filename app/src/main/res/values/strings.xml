@@ -12,6 +12,7 @@
     <string name="first_name_label">First name</string>
     <string name="last_name_label">Last name</string>
     <string name="confirm_password_label">Confirm password</string>
+    <string name="password_requirements">At least 10 characters</string>
     <string name="already_have_account">Already have an account? </string>
     <string name="look_around_prompt">Just want to look around? </string>
     <string name="map_content_description">Map of Dublin</string>
@@ -164,6 +165,7 @@
     <string name="error_invalid_credentials">Invalid email or password</string>
     <string name="error_email_taken">An account with this email already exists</string>
     <string name="error_password_too_long">That password is too long</string>
+    <string name="error_password_too_short">Your password must be at least 10 characters</string>
     <string name="error_email_too_long">That email address is too long</string>
     <string name="error_username_too_long">That username is too long</string>
     <string name="error_session_expired">Your session has expired. Please log in again.</string>

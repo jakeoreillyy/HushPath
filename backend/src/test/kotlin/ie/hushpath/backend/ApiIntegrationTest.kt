@@ -49,7 +49,7 @@ class ApiIntegrationTest {
         // 1. Register Alice
         val aliceRegisterResponse = client.post("/auth/register") {
             contentType(ContentType.Application.Json)
-            setBody(AuthRequest("alice@hushpath.ie", "password123", "alice"))
+            setBody(AuthRequest("alice@hushpath.ie", "correct-horse-battery", "alice"))
         }
         assertEquals(HttpStatusCode.Created, aliceRegisterResponse.status)
         val aliceAuth = aliceRegisterResponse.body<ApiResponse<AuthResponse>>().data!!
@@ -58,7 +58,7 @@ class ApiIntegrationTest {
         // 2. Register Bob
         val bobRegisterResponse = client.post("/auth/register") {
             contentType(ContentType.Application.Json)
-            setBody(AuthRequest("bob@hushpath.ie", "password123", "bob"))
+            setBody(AuthRequest("bob@hushpath.ie", "correct-horse-battery", "bob"))
         }
         assertEquals(HttpStatusCode.Created, bobRegisterResponse.status)
         val bobAuth = bobRegisterResponse.body<ApiResponse<AuthResponse>>().data!!

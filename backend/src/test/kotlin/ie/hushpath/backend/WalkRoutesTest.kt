@@ -42,7 +42,7 @@ class WalkRoutesTest {
     private suspend fun HttpClient.registerToken(): String =
         post("/auth/register") {
             contentType(ContentType.Application.Json)
-            setBody(AuthRequest("alice@hushpath.ie", "password123", "alice"))
+            setBody(AuthRequest("alice@hushpath.ie", "correct-horse-battery", "alice"))
         }.body<ApiResponse<AuthResponse>>().data!!.token
 
     private suspend fun HttpClient.share(token: String, walk: ShareWalkRequest): HttpResponse =

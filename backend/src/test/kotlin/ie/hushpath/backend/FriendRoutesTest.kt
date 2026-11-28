@@ -44,7 +44,7 @@ class FriendRoutesTest {
     private suspend fun HttpClient.registerUser(email: String, username: String): AuthResponse =
         post("/auth/register") {
             contentType(ContentType.Application.Json)
-            setBody(AuthRequest(email, "password123", username))
+            setBody(AuthRequest(email, "correct-horse-battery", username))
         }.body<ApiResponse<AuthResponse>>().data!!
 
     private suspend fun HttpClient.sendRequest(token: String, target: String): HttpResponse =
