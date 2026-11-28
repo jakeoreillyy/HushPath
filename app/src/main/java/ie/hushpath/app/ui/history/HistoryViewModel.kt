@@ -3,6 +3,7 @@ package ie.hushpath.app.ui.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.R
+import ie.hushpath.app.data.api.HushPathApiClient
 import ie.hushpath.app.data.db.WalkHistoryEntity
 import ie.hushpath.app.data.repository.HushPathRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,7 +52,7 @@ internal fun weeklyScores(walks: List<WalkHistoryEntity>, nowMillis: Long): List
 
 class HistoryViewModel(
     private val repository: HushPathRepository? = null,
-    private val currentUserId: String = "local_user"
+    private val currentUserId: String = HushPathApiClient.instance.localUserId
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<HistoryUiState>(HistoryUiState.Empty)

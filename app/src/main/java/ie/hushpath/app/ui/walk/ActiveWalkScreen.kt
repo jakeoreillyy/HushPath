@@ -387,7 +387,7 @@ fun ActiveWalkScreen(
                             summary?.let {
                                 HushPathRepository.getInstance(context).insertWalk(
                                     WalkHistoryEntity(
-                                        userId = "local_user",
+                                        userId = HushPathApiClient.instance.localUserId,
                                         startLocation = startName,
                                         destination = walkName,
                                         distanceKm = it.distanceKm,

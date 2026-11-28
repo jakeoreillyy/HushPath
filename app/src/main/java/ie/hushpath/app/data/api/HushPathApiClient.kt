@@ -87,7 +87,12 @@ class HushPathApiClient(
     var currentUser: ClientUserDto? = null
     var isGuest: Boolean = false
 
+    // Owner of locally stored data: the signed-in user's id, or a shared bucket for guests.
+    val localUserId: String
+        get() = currentUser?.id ?: GUEST_USER_ID
+
     companion object {
+        const val GUEST_USER_ID = "local_user"
         val instance = HushPathApiClient()
     }
 

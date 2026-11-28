@@ -35,7 +35,7 @@ sealed interface SettingsUiState {
 class SettingsViewModel(
     private val repository: HushPathRepository? = null,
     private val apiClient: HushPathApiClient = HushPathApiClient.instance,
-    private val currentUserId: String = apiClient.currentUser?.id ?: "local_user"
+    private val currentUserId: String = apiClient.localUserId
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<SettingsUiState>(
