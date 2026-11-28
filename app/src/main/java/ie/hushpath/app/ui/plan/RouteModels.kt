@@ -1,14 +1,20 @@
 package ie.hushpath.app.ui.plan
 
-import com.google.android.gms.maps.model.LatLng
+import androidx.annotation.StringRes
+import ie.hushpath.app.R
+import java.io.Serializable
 import kotlin.math.roundToInt
 
+/** A map-provider-neutral coordinate. Convert to the map SDK's type only in map composables. */
+data class RoutePoint(val lat: Double, val lng: Double) : Serializable
+
 /** Default map centre, shared by the home and active-walk maps. */
-val DublinCityCentre = LatLng(53.3498, -6.2603)
+val DublinCityCentre = RoutePoint(53.3498, -6.2603)
+
+/** A place the user can walk to. [point] is null for a typed name with no location. */
+data class Place(val name: String, val point: RoutePoint?) : Serializable
 
 enum class RouteType { QUIET, SHORTEST }
-
-data class RoutePoint(val lat: Double, val lng: Double)
 
 sealed interface RouteReason {
     data class AvoidsWorksZones(val count: Int) : RouteReason
@@ -29,18 +35,37 @@ data class DataFreshness(val crowdsMeasuredMinutesAgo: Int, val worksEstimated: 
 data class RouteComparison(
     val quiet: RouteResult,
     val shortest: RouteResult,
-    val freshness: DataFreshness
+    /** Null when nothing measured how fresh the crowd and roadworks data is, as with live Google routes. */
+    val freshness: DataFreshness?
 ) {
     val extraMinutes: Int get() = quiet.minutes - shortest.minutes
 
     val extraKm: Float get() = ((quiet.distanceKm - shortest.distanceKm) * 10).roundToInt() / 10f
+
+    /** The route the user picked, quiet or shortest. */
+    fun route(type: RouteType): RouteResult = when (type) {
+        RouteType.QUIET -> quiet
+        RouteType.SHORTEST -> shortest
+    }
+
+    /** Google found no other way to walk it, or none within the detour allowed. */
+    val isSameRoute: Boolean get() = quiet == shortest
+}
+
+/** Why a route could not be loaded, and what to tell the user, so the screen can say more than "failed". */
+enum class RouteFailure(@param:StringRes val message: Int, val canRetry: Boolean = true) {
+    NETWORK(R.string.route_error_network),
+    QUOTA(R.string.route_error_quota),
+    // Asking again can't fix a rejected key.
+    BAD_KEY(R.string.route_error_bad_key, canRetry = false),
+    OTHER(R.string.route_compare_error)
 }
 
 sealed interface RouteCompareUiState {
     data object Loading : RouteCompareUiState
     data class Success(val comparison: RouteComparison) : RouteCompareUiState
     data object Empty : RouteCompareUiState
-    data object Error : RouteCompareUiState
+    data class Error(val reason: RouteFailure) : RouteCompareUiState
 }
 
 val SampleRouteComparison = RouteComparison(

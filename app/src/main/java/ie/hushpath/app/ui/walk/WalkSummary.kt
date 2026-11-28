@@ -1,7 +1,6 @@
 package ie.hushpath.app.ui.walk
 
 import ie.hushpath.app.ui.plan.RouteComparison
-import ie.hushpath.app.ui.plan.RouteType
 import ie.hushpath.app.ui.plan.SensoryOption
 import ie.hushpath.app.ui.plan.TripChoices
 
@@ -14,10 +13,7 @@ data class WalkSummary(
 )
 
 fun buildWalkSummary(choices: TripChoices, comparison: RouteComparison): WalkSummary {
-    val route = when (choices.route) {
-        RouteType.QUIET -> comparison.quiet
-        RouteType.SHORTEST -> comparison.shortest
-    }
+    val route = comparison.route(choices.route)
     return WalkSummary(
         distanceKm = route.distanceKm,
         durationMinutes = route.minutes,

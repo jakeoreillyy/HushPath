@@ -12,7 +12,7 @@ class WalkSummaryTest {
 
     @Test
     fun usesTheChosenQuietRoute() {
-        val choices = TripChoices(destination = "Grand Canal Dock", route = RouteType.QUIET)
+        val choices = TripChoices(route = RouteType.QUIET)
 
         val summary = buildWalkSummary(choices, SampleRouteComparison)
 
@@ -23,7 +23,7 @@ class WalkSummaryTest {
 
     @Test
     fun usesTheShortestRouteWhenThatWasChosen() {
-        val choices = TripChoices(destination = "Library", route = RouteType.SHORTEST)
+        val choices = TripChoices(route = RouteType.SHORTEST)
 
         val summary = buildWalkSummary(choices, SampleRouteComparison)
 

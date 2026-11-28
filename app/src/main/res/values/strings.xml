@@ -18,12 +18,28 @@
     <string name="home_where_to">Where to?</string>
     <string name="home_search_placeholder">Search a Dublin address</string>
     <string name="home_from_current_location">From current location</string>
+    <string name="home_origin_permission_denied">Precise location permission is off. Starting from Dublin city centre. Tap to choose a start.</string>
+    <string name="home_origin_location_off">Location is turned off. Starting from Dublin city centre. Tap to choose a start.</string>
+    <string name="home_origin_unavailable">Can\'t find your location. Starting from Dublin city centre. Tap to choose a start.</string>
+    <string name="home_start_from">Start: %1$s</string>
+    <string name="home_start_prompt">Where are you starting?</string>
+    <string name="home_start_tap_map">Pick a place, or tap the map.</string>
+    <string name="home_start_use_current">Use current location</string>
+    <string name="home_start_cancel">Cancel</string>
+    <string name="home_start_search_placeholder">Search for a start</string>
+    <string name="home_search_needs_location">Turn on precise location to search</string>
+    <string name="home_turn_on_location">Turn on location</string>
+    <string name="place_search_searching">Searching…</string>
+    <string name="place_search_no_results">No places found</string>
+    <string name="place_search_error">Could not search places</string>
+    <string name="place_search_error_bad_key">Search is not set up correctly: the Maps key was rejected.</string>
     <string name="saved_place_home">Home</string>
     <string name="saved_place_work">Work</string>
     <string name="saved_place_cafe">Cafe</string>
     <string name="home_clear_destination">Clear destination</string>
     <string name="home_estimate">%1$d min</string>
     <string name="home_estimate_detail">%1$.1f km · %2$d min longer than shortest</string>
+    <string name="home_estimate_same_route">%1$.1f km · same as the shortest route</string>
     <string name="home_extra_time">Extra time allowed</string>
     <string name="home_detour_value">Up to %1$.1fx</string>
     <string name="home_detour_shortest">Shortest</string>
@@ -34,6 +50,8 @@
     <string name="sensory_prefer_parks">Prefer parks</string>
     <string name="sensory_avoid_busy">Avoid busy places</string>
     <string name="home_find_quiet_route">Find quiet route</string>
+    <string name="home_selected_location">Selected location</string>
+    <string name="home_pick_a_place">Pick a saved place to find a route.</string>
 
     <string name="walk_history_title">Walk history</string>
     <string name="no_walks_yet">No walks yet</string>
@@ -96,7 +114,11 @@
         <item quantity="other">%1$s, score %2$d, %3$d minutes, %4$.1f kilometres</item>
     </plurals>
     <string name="route_compare_difference">%1$+d min, %2$+.1f km for a quieter walk</string>
-    <string name="route_compare_map_description">Sample map showing the quiet and shortest routes</string>
+    <string name="route_compare_map_description">Map showing the quiet and shortest routes</string>
+    <string name="route_compare_same_route">The quiet and shortest routes are the same for this walk</string>
+    <string name="route_error_network">No connection. Check your internet and try again.</string>
+    <string name="route_error_bad_key">Routes are not set up correctly: the Maps key was rejected.</string>
+    <string name="route_error_quota">Too many requests right now. Try again in a minute.</string>
     <string name="route_compare_legend_quiet">Quiet (solid line)</string>
     <string name="route_compare_legend_shortest">Shortest (dashed line)</string>
     <string name="route_compare_why_title">Why this route</string>

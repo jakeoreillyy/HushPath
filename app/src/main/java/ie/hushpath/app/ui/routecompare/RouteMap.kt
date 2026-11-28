@@ -35,16 +35,17 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.Dash
 import com.google.android.gms.maps.model.Gap
-import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.GoogleMapComposable
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
+import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.RouteResult
 import ie.hushpath.app.ui.plan.SampleRouteComparison
 import ie.hushpath.app.ui.theme.HushPathTheme
@@ -58,6 +59,53 @@ private val ShortestWidth = 4.dp
 private val DashLength = 6.dp
 private val GapLength = 4.dp
 
+/** Space left around a route when a full-screen map fits the camera to it. */
+val RouteFitPadding = 48.dp
+
+/**
+ * The least height a route is fitted into, between whatever covers the map. Any less and it's too small to
+ * read, and the Maps SDK throws once the padding leaves no room at all.
+ */
+val MinRouteFitHeight = 48.dp
+
+/** The area the routes cover, or null if none has any points. */
+fun routeBounds(vararg routes: RouteResult): LatLngBounds? =
+    routes.flatMap { it.path }.takeIf { it.isNotEmpty() }
+        ?.let { points -> LatLngBounds.builder().apply { points.forEach { include(it.toLatLng()) } }.build() }
+
+/** The quiet route as a solid line over the shortest one as a dashed line, for any Google map. */
+@GoogleMapComposable
+@Composable
+fun RouteLines(quiet: RouteResult, shortest: RouteResult) {
+    val density = LocalDensity.current
+    // The Maps SDK takes widths and dash lengths in pixels.
+    with(density) {
+        Polyline(
+            points = shortest.path.map { it.toLatLng() },
+            color = MaterialTheme.colorScheme.secondary,
+            width = ShortestWidth.toPx(),
+            pattern = listOf(Dash(DashLength.toPx()), Gap(GapLength.toPx()))
+        )
+        Polyline(
+            points = quiet.path.map { it.toLatLng() },
+            color = MaterialTheme.colorScheme.primary,
+            width = QuietWidth.toPx(),
+            zIndex = 1f
+        )
+    }
+}
+
+/** One route as a solid line, for the map shown while walking it. */
+@GoogleMapComposable
+@Composable
+fun SelectedRouteLine(route: RouteResult) {
+    Polyline(
+        points = route.path.map { it.toLatLng() },
+        color = MaterialTheme.colorScheme.primary,
+        width = with(LocalDensity.current) { QuietWidth.toPx() }
+    )
+}
+
 @Composable
 fun RouteMap(
     quiet: RouteResult,
@@ -67,10 +115,7 @@ fun RouteMap(
     val quietColor = MaterialTheme.colorScheme.primary
     val shortestColor = MaterialTheme.colorScheme.secondary
     val density = LocalDensity.current
-    val quietPoints = quiet.path.map { LatLng(it.lat, it.lng) }
-    val shortestPoints = shortest.path.map { LatLng(it.lat, it.lng) }
-    val bounds = (quietPoints + shortestPoints).takeIf { it.isNotEmpty() }
-        ?.let { points -> LatLngBounds.builder().apply { points.forEach(::include) }.build() }
+    val bounds = routeBounds(quiet, shortest)
     // Start over the routes so the map doesn't show the whole world before onMapLoaded fits them.
     val cameraPositionState = rememberCameraPositionState {
         bounds?.let { position = CameraPosition.fromLatLngZoom(it.center, INITIAL_ZOOM) }
@@ -106,17 +151,8 @@ fun RouteMap(
             mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM,
             onMapLoaded = { mapLoaded = true }
         ) {
-            // The Maps SDK takes widths and dash lengths in pixels.
-            with(density) {
-                Polyline(
-                    points = shortestPoints,
-                    color = shortestColor,
-                    width = ShortestWidth.toPx(),
-                    pattern = listOf(Dash(DashLength.toPx()), Gap(GapLength.toPx()))
-                )
-                Polyline(points = quietPoints, color = quietColor, width = QuietWidth.toPx(), zIndex = 1f)
-            }
-            quietPoints.lastOrNull()?.let { Marker(state = rememberUpdatedMarkerState(position = it)) }
+            RouteLines(quiet = quiet, shortest = shortest)
+            quiet.path.lastOrNull()?.let { Marker(state = rememberUpdatedMarkerState(position = it.toLatLng())) }
         }
 
         Column(

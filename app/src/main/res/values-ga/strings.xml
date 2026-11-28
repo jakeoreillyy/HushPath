@@ -18,12 +18,28 @@
     <string name="home_where_to">Cá bhfuil tú ag dul?</string>
     <string name="home_search_placeholder">Cuardaigh seoladh i mBaile Átha Cliath</string>
     <string name="home_from_current_location">Ó do shuíomh reatha</string>
+    <string name="home_origin_permission_denied">Tá cead suímh chruinn múchta. Ag tosú ó lár chathair Bhaile Átha Cliath. Tapáil chun tús a roghnú.</string>
+    <string name="home_origin_location_off">Tá an suíomh múchta. Ag tosú ó lár chathair Bhaile Átha Cliath. Tapáil chun tús a roghnú.</string>
+    <string name="home_origin_unavailable">Ní féidir do shuíomh a aimsiú. Ag tosú ó lár chathair Bhaile Átha Cliath. Tapáil chun tús a roghnú.</string>
+    <string name="home_start_from">Tús: %1$s</string>
+    <string name="home_start_prompt">Cá bhfuil tú ag tosú?</string>
+    <string name="home_start_tap_map">Roghnaigh áit, nó tapáil an léarscáil.</string>
+    <string name="home_start_use_current">Úsáid do shuíomh reatha</string>
+    <string name="home_start_cancel">Cealaigh</string>
+    <string name="home_start_search_placeholder">Cuardaigh tús</string>
+    <string name="home_search_needs_location">Cuir suíomh cruinn ar siúl chun cuardach a dhéanamh</string>
+    <string name="home_turn_on_location">Cuir an suíomh ar siúl</string>
+    <string name="place_search_searching">Ag cuardach…</string>
+    <string name="place_search_no_results">Níor aimsíodh aon áit</string>
+    <string name="place_search_error">Níorbh fhéidir áiteanna a chuardach</string>
+    <string name="place_search_error_bad_key">Níl an cuardach socraithe i gceart: diúltaíodh don eochair Maps.</string>
     <string name="saved_place_home">Baile</string>
     <string name="saved_place_work">Obair</string>
     <string name="saved_place_cafe">Caifé</string>
     <string name="home_clear_destination">Glan an ceann scríbe</string>
     <string name="home_estimate">%1$d nóim</string>
     <string name="home_estimate_detail">%1$.1f km · %2$d nóim níos faide ná an bealach is giorra</string>
+    <string name="home_estimate_same_route">%1$.1f km · an bealach céanna leis an mbealach is giorra</string>
     <string name="home_extra_time">Am breise ceadaithe</string>
     <string name="home_detour_value">Suas le %1$.1fx</string>
     <string name="home_detour_shortest">Is giorra</string>
@@ -32,6 +48,8 @@
     <string name="sensory_lit_streets">Sráideanna soilsithe</string>
     <string name="sensory_prefer_parks">Páirceanna más féidir</string>
     <string name="sensory_avoid_busy">Seachain áiteanna gnóthacha</string>
+    <string name="home_selected_location">Suíomh roghnaithe</string>
+    <string name="home_pick_a_place">Roghnaigh áit shábháilte chun bealach a aimsiú.</string>
     <string name="home_find_quiet_route">Aimsigh bealach ciúin</string>
 
     <string name="walk_history_title">Stair na siúlóidí</string>
@@ -95,7 +113,11 @@
         <item quantity="other">%1$s, scór %2$d, %3$d nóiméad, %4$.1f ciliméadar</item>
     </plurals>
     <string name="route_compare_difference">%1$+d nóim, %2$+.1f km le haghaidh siúlóid níos ciúine</string>
-    <string name="route_compare_map_description">Léarscáil samplach a thaispeánann an bealach ciúin agus an bealach is giorra</string>
+    <string name="route_compare_map_description">Léarscáil a thaispeánann an bealach ciúin agus an bealach is giorra</string>
+    <string name="route_compare_same_route">Is é an bealach céanna an bealach ciúin agus an bealach is giorra don siúlóid seo</string>
+    <string name="route_error_network">Gan nasc. Seiceáil do cheangal idirlín agus bain triail eile as.</string>
+    <string name="route_error_bad_key">Níl na bealaí socraithe i gceart: diúltaíodh don eochair Maps.</string>
+    <string name="route_error_quota">An iomarca iarratas faoi láthair. Bain triail eile as i gceann nóiméid.</string>
     <string name="route_compare_legend_quiet">Ciúin (líne sholadach)</string>
     <string name="route_compare_legend_shortest">An bealach is giorra (líne bhriste)</string>
     <string name="route_compare_why_title">Cén fáth an bealach seo</string>

@@ -1,4 +1,5 @@
-# Google maps API
+# Google Maps API key, used for the map and for walking routes. Without a real key the app still
+# builds and shows sample routes instead of live ones.
 MAPS_API_KEY=<your-maps-api-key>
 
 # Backend address. The default (http://10.0.2.2:8080) reaches the host machine from the emulator;

@@ -20,20 +20,32 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
+import ie.hushpath.app.data.location.hasPreciseLocationPermission
 import ie.hushpath.app.data.api.ClientShareWalkRequest
 import ie.hushpath.app.data.api.HushPathApiClient
 import ie.hushpath.app.data.api.SESSION_EXPIRED
 import ie.hushpath.app.data.db.WalkHistoryEntity
 import ie.hushpath.app.data.repository.HushPathRepository
+import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
+import ie.hushpath.app.ui.routecompare.MinRouteFitHeight
+import ie.hushpath.app.ui.routecompare.RouteFitPadding
+import ie.hushpath.app.ui.routecompare.RouteStatus
+import ie.hushpath.app.ui.routecompare.SelectedRouteLine
+import ie.hushpath.app.ui.routecompare.routeBounds
 import ie.hushpath.app.ui.theme.HushPathTheme
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -54,12 +66,13 @@ fun ActiveWalkScreen(
     val uiState by activeWalkViewModel.uiState.collectAsState()
     val tripChoices by planViewModel?.choices?.collectAsState() ?: remember { mutableStateOf(null) }
     val compareState by planViewModel?.compareState?.collectAsState() ?: remember { mutableStateOf(null) }
-    val tripDestination = tripChoices?.destination
+    val tripDestination = tripChoices?.destination?.name
 
     val comparison = (compareState as? RouteCompareUiState.Success)?.comparison
+    val chosenRoute = tripChoices?.let { comparison?.route(it.route) }
     val summary = tripChoices?.let { choices -> comparison?.let { buildWalkSummary(choices, it) } }
     val walkName = tripDestination ?: stringResource(R.string.walk_unnamed)
-    val startName = stringResource(R.string.walk_current_location)
+    val startName = tripChoices?.start?.name ?: stringResource(R.string.walk_current_location)
     var shareState by remember { mutableStateOf(ShareState.IDLE) }
     // Only signed-in users have a token, so guests never see the share button.
     val canShare = HushPathApiClient.instance.authToken != null
@@ -67,6 +80,10 @@ fun ActiveWalkScreen(
     LaunchedEffect(tripDestination) {
         activeWalkViewModel.updateRouteInfo(tripDestination)
     }
+
+    // After the app is killed it can reopen mid-walk, where nothing has found the user, so the route
+    // (and the summary saved when the walk stops) would never arrive.
+    LaunchedEffect(Unit) { planViewModel?.lookUpOriginIfMissing() }
 
     var showConfirmDialog by remember { mutableStateOf(false) }
 
@@ -80,20 +97,55 @@ fun ActiveWalkScreen(
             .navigationBarsPadding()
     ) {
         val cameraPositionState = rememberCameraPositionState {
-            position = CameraPosition.fromLatLngZoom(DublinCityCentre, WALK_MAP_ZOOM)
+            position = CameraPosition.fromLatLngZoom(DublinCityCentre.toLatLng(), WALK_MAP_ZOOM)
         }
-        // Height of the stats cards and buttons, measured so the map's own controls
-        // (Google logo, which the Maps terms require to stay visible) sit above them.
+        // Heights of the cards, measured so the route and the map's own controls (Google logo, which the
+        // Maps terms require to stay visible) stay clear of them.
         val density = LocalDensity.current
         var bottomPanelHeight by remember { mutableStateOf(0.dp) }
+        var topPanelHeight by remember { mutableStateOf(0.dp) }
+        var mapHeight by remember { mutableStateOf(0.dp) }
+        // Plus the 20.dp screen padding around the cards and a small gap beside them. The top card also sits
+        // below the status bar and any cutout, which the map (drawn edge to edge) runs under.
+        val topPadding = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + topPanelHeight + 28.dp
+        val bottomPadding = bottomPanelHeight + 28.dp
+
+        // Fit the route between the cards once the map has been laid out, unless they leave too little room
+        // (landscape or large text), where the Maps SDK would throw.
+        var mapLoaded by remember { mutableStateOf(false) }
+        val bounds = remember(chosenRoute) { chosenRoute?.let { routeBounds(it) } }
+        val hasRoom = mapHeight - topPadding - bottomPadding >= RouteFitPadding * 2 + MinRouteFitHeight
+        LaunchedEffect(bounds, mapLoaded, hasRoom) {
+            if (mapLoaded && hasRoom && bounds != null) {
+                val padding = with(density) { RouteFitPadding.roundToPx() }
+                cameraPositionState.animate(CameraUpdateFactory.newLatLngBounds(bounds, padding))
+            }
+        }
+
         GoogleMap(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { mapHeight = with(density) { it.height.toDp() } },
             cameraPositionState = cameraPositionState,
-            // Plus the 20.dp screen padding below the panel and a small gap above it.
-            contentPadding = PaddingValues(bottom = bottomPanelHeight + 28.dp),
+            // The blue dot where the user is. The map throws if it's turned on without the permission.
+            properties = MapProperties(isMyLocationEnabled = hasPreciseLocationPermission(context)),
+            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
             uiSettings = MapUiSettings(zoomControlsEnabled = false),
-            mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM
-        )
+            mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM,
+            onMapLoaded = { mapLoaded = true }
+        ) {
+            chosenRoute?.let { route ->
+                SelectedRouteLine(route)
+                // Green for where the walk starts, the usual red pin for where it ends.
+                route.path.firstOrNull()?.let {
+                    Marker(
+                        state = rememberUpdatedMarkerState(position = it.toLatLng()),
+                        icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                    )
+                }
+                route.path.lastOrNull()?.let { Marker(state = rememberUpdatedMarkerState(position = it.toLatLng())) }
+            }
+        }
 
         when (val state = uiState) {
             ActiveWalkUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
@@ -107,7 +159,9 @@ fun ActiveWalkScreen(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { topPanelHeight = with(density) { it.height.toDp() } },
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
@@ -151,6 +205,11 @@ fun ActiveWalkScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        // The walk goes on without a route, so say why there is none on the map.
+                        compareState?.takeIf { it !is RouteCompareUiState.Success }?.let { routeState ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            RouteStatus(routeState, onRetry = { planViewModel?.retryCompare() })
+                        }
                     }
                 }
 

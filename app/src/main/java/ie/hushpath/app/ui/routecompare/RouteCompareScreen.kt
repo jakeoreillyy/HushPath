@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import ie.hushpath.app.ui.plan.DataFreshness
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
 import ie.hushpath.app.ui.plan.RouteComparison
+import ie.hushpath.app.ui.plan.RouteFailure
 import ie.hushpath.app.ui.plan.RouteReason
 import ie.hushpath.app.ui.plan.RouteResult
 import ie.hushpath.app.ui.plan.RouteType
@@ -68,8 +70,11 @@ fun RouteCompareScreen(
     val choices by viewModel.choices.collectAsStateWithLifecycle()
     val compareState by viewModel.compareState.collectAsStateWithLifecycle()
 
+    // After the app is killed it can reopen here, where Home never ran to find the user.
+    LaunchedEffect(Unit) { viewModel.lookUpOriginIfMissing() }
+
     RouteCompareScreenContent(
-        destination = choices.destination,
+        destination = choices.destination?.name,
         state = compareState,
         selectedRoute = choices.route,
         onBack = onBack,
@@ -114,13 +119,17 @@ private fun RouteCompareScreenContent(
                     text = stringResource(R.string.route_compare_empty),
                     modifier = Modifier.weight(1f)
                 )
-                RouteCompareUiState.Error -> StateMessage(
-                    text = stringResource(R.string.route_compare_error),
+                is RouteCompareUiState.Error -> StateMessage(
+                    text = stringResource(state.reason.message),
                     modifier = Modifier.weight(1f),
-                    action = {
-                        Button(onClick = onRetry) {
-                            Text(stringResource(R.string.route_compare_retry))
+                    action = if (state.reason.canRetry) {
+                        {
+                            Button(onClick = onRetry) {
+                                Text(stringResource(R.string.route_compare_retry))
+                            }
                         }
+                    } else {
+                        null
                     }
                 )
             }
@@ -230,22 +239,25 @@ private fun RouteCompareContent(
         }
 
         Text(
-            text = stringResource(
-                R.string.route_compare_difference,
-                comparison.extraMinutes,
-                comparison.extraKm
-            ),
+            text = if (comparison.isSameRoute) {
+                stringResource(R.string.route_compare_same_route)
+            } else {
+                stringResource(R.string.route_compare_difference, comparison.extraMinutes, comparison.extraKm)
+            },
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary
         )
 
+        // Shows nothing for the same route, which is no calmer than itself so has no reasons.
         WhyThisRoute(reasons = comparison.quiet.reasons)
 
-        Text(
-            text = freshnessText(comparison.freshness),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        comparison.freshness?.let { freshness ->
+            Text(
+                text = freshnessText(freshness),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Spacer(modifier = Modifier.height(4.dp))
 
@@ -409,7 +421,7 @@ private fun RouteCompareEmptyPreview() = StatePreview(RouteCompareUiState.Empty)
 @Preview(name = "Error - Light", showBackground = true)
 @Preview(name = "Error - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun RouteCompareErrorPreview() = StatePreview(RouteCompareUiState.Error)
+private fun RouteCompareErrorPreview() = StatePreview(RouteCompareUiState.Error(RouteFailure.NETWORK))
 
 @Composable
 private fun StatePreview(state: RouteCompareUiState) {
