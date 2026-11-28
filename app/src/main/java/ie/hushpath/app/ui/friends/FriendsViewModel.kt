@@ -48,15 +48,14 @@ internal fun friendsMessageFrom(response: ClientApiResponse<String>, onSuccess: 
     if (response.success) onSuccess else FriendsMessage.Failed(errorMessageRes(response.code))
 
 class FriendsViewModel(
-    private val apiClient: HushPathApiClient = HushPathApiClient.instance,
-    initialIsGuest: Boolean = HushPathApiClient.instance.isGuest
+    private val apiClient: HushPathApiClient = HushPathApiClient.instance
 ) : ViewModel() {
 
-    private val _isGuest = MutableStateFlow(initialIsGuest)
+    private val _isGuest = MutableStateFlow(apiClient.isGuest)
     val isGuest: StateFlow<Boolean> = _isGuest.asStateFlow()
 
     private val _uiState = MutableStateFlow<FriendsUiState>(
-        if (initialIsGuest) FriendsUiState.Guest else FriendsUiState.Loading
+        if (apiClient.isGuest) FriendsUiState.Guest else FriendsUiState.Loading
     )
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
 

@@ -126,6 +126,8 @@ class SettingsViewModel(
         apiClient.authToken = null
         apiClient.currentUser = null
         apiClient.isGuest = true
+        // Drop the email so the screen shows the signed-out state straight away.
+        (_uiState.value as? SettingsUiState.Success)?.let { _uiState.value = it.copy(userEmail = null) }
     }
 
     private fun savePreferences(state: SettingsUiState.Success) {

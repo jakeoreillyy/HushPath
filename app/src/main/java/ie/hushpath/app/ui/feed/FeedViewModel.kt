@@ -22,15 +22,14 @@ internal fun feedStateFrom(response: ClientApiResponse<List<ClientSharedWalkDto>
 }
 
 class FeedViewModel(
-    private val apiClient: HushPathApiClient = HushPathApiClient.instance,
-    initialIsGuest: Boolean = HushPathApiClient.instance.isGuest
+    private val apiClient: HushPathApiClient = HushPathApiClient.instance
 ) : ViewModel() {
 
-    private val _isGuest = MutableStateFlow(initialIsGuest)
+    private val _isGuest = MutableStateFlow(apiClient.isGuest)
     val isGuest: StateFlow<Boolean> = _isGuest.asStateFlow()
 
     private val _uiState = MutableStateFlow<FeedUiState>(
-        if (initialIsGuest) FeedUiState.Guest else FeedUiState.Loading
+        if (apiClient.isGuest) FeedUiState.Guest else FeedUiState.Loading
     )
     val uiState: StateFlow<FeedUiState> = _uiState.asStateFlow()
 
