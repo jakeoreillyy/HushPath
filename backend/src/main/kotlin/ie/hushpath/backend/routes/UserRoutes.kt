@@ -13,6 +13,10 @@ import io.ktor.server.routing.*
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.upsert
 
+// The range the app's detour slider offers.
+private const val MIN_DETOUR = 1f
+private const val MAX_DETOUR = 2f
+
 fun Route.userRoutes() {
     authenticate("auth-jwt") {
         route("/user") {
@@ -43,6 +47,13 @@ fun Route.userRoutes() {
 
                 val dto = runCatching { call.receive<UserPreferencesDto>() }.getOrNull()
                     ?: return@put call.respond(HttpStatusCode.BadRequest, ApiResponse<UserPreferencesDto>(false, error = "Invalid payload"))
+                // Ktor's default JSON accepts NaN and Infinity; `in` is false for both, as well as for out-of-range values.
+                if (dto.defaultDetour !in MIN_DETOUR..MAX_DETOUR) {
+                    return@put call.respond(
+                        HttpStatusCode.BadRequest,
+                        ApiResponse<UserPreferencesDto>(false, error = "Detour must be between $MIN_DETOUR and $MAX_DETOUR", code = "INVALID_DETOUR")
+                    )
+                }
 
                 dbQuery {
                     UserPreferencesTable.upsert {
