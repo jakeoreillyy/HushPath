@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "HushPath"
 include(":app")
+include(":backend")
