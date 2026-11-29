@@ -60,12 +60,14 @@ fun PasswordField(
     onValueChange: (String) -> Unit,
     label: String,
     showPassword: Boolean,
-    onToggleShowPassword: () -> Unit
+    onToggleShowPassword: () -> Unit,
+    supportingText: String? = null
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        supportingText = supportingText?.let { { Text(it) } },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),

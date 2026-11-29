@@ -102,10 +102,11 @@ fun CreateAccountScreen(
                 },
                 label = stringResource(R.string.password_label),
                 showPassword = showPassword,
-                onToggleShowPassword = { showPassword = !showPassword }
+                onToggleShowPassword = { showPassword = !showPassword },
+                supportingText = stringResource(R.string.password_requirements)
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             PasswordField(
                 value = confirmPassword,

@@ -22,6 +22,10 @@ import org.mindrot.jbcrypt.BCrypt
 private const val MAX_PASSWORD_BYTES = 72
 private const val SQL_STATE_UNIQUE_VIOLATION = "23505"
 
+// A minimum length with no composition rules, as NIST SP 800-63B recommends.
+// Only enforced when choosing a password, so existing accounts can still sign in.
+private const val MIN_PASSWORD_LENGTH = 10
+
 // BCrypt is slow by design, so it runs off the request threads.
 private suspend fun hashPassword(password: String): String =
     withContext(Dispatchers.Default) { BCrypt.hashpw(password, BCrypt.gensalt()) }
@@ -43,6 +47,10 @@ fun Route.authRoutes() {
             }
             if (request.password.toByteArray().size > MAX_PASSWORD_BYTES) {
                 call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Password is too long", code = "PASSWORD_TOO_LONG"))
+                return@post
+            }
+            if (request.password.codePointCount(0, request.password.length) < MIN_PASSWORD_LENGTH) {
+                call.respond(HttpStatusCode.BadRequest, ApiResponse<AuthResponse>(false, error = "Password must be at least $MIN_PASSWORD_LENGTH characters", code = "PASSWORD_TOO_SHORT"))
                 return@post
             }
             // Longer values don't fit the columns and would fail as a database error (a 500).

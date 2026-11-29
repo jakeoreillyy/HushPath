@@ -3,14 +3,33 @@ package ie.hushpath.backend.security
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
+import org.slf4j.LoggerFactory
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.Date
 
 object JwtConfig {
-    // Uses HUSHPATH_JWT_SECRET if set, otherwise a random per-startup secret (so none is stored in source).
-    private val secret: String = System.getenv("HUSHPATH_JWT_SECRET")?.takeIf { it.isNotBlank() }
-        ?: ByteArray(32).also { SecureRandom().nextBytes(it) }.let { Base64.getEncoder().encodeToString(it) }
+    private const val SECRET_ENV_VAR = "HUSHPATH_JWT_SECRET"
+    // RFC 7518 §3.2: an HS256 key must be at least as long as the hash output (256 bits).
+    internal const val MIN_SECRET_BYTES = 32
+    private val log = LoggerFactory.getLogger(JwtConfig::class.java)
+
+    // Declared after `log`, which resolveSecret uses while the object initialises.
+    private val secret: String = resolveSecret(System.getenv(SECRET_ENV_VAR))
+
+    // Uses the configured secret if set, otherwise a random per-startup one (so none is stored in source).
+    // A configured secret that is too short stops the server starting rather than signing weak tokens.
+    internal fun resolveSecret(configured: String?): String {
+        if (configured.isNullOrBlank()) {
+            log.warn("$SECRET_ENV_VAR is not set: using a random secret, so every session ends when the server restarts")
+            return ByteArray(MIN_SECRET_BYTES).also { SecureRandom().nextBytes(it) }
+                .let { Base64.getEncoder().encodeToString(it) }
+        }
+        require(configured.toByteArray().size >= MIN_SECRET_BYTES) {
+            "$SECRET_ENV_VAR must be at least $MIN_SECRET_BYTES bytes long"
+        }
+        return configured
+    }
 
     private const val issuer = "hushpath.ie"
     private const val audience = "hushpath_users"
