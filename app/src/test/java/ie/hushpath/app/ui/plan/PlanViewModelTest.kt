@@ -355,6 +355,31 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun aWalkIsReroutedFromWhereItIsThenPlannedFromItsStartAgain() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        settle()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+        val offRoute = RoutePoint(53.3450, -6.2500)
+
+        viewModel.rerouteFrom(offRoute)
+        settle()
+        assertEquals(offRoute, routes.calls.last().origin)
+        assertEquals(Work.point, routes.calls.last().destination)
+        // From the same point again: a walker back where the last reroute was still gets a new route.
+        viewModel.rerouteFrom(offRoute)
+        settle()
+        assertEquals(3, routes.calls.size)
+
+        viewModel.endReroutes()
+        settle()
+
+        assertEquals(Station.point, routes.calls.last().origin)
+    }
+
+    @Test
     fun anUnexpectedFailureIsAnErrorToo() {
         val routes = FakeRouteRepository()
         val viewModel = newViewModelAtHome(routes)

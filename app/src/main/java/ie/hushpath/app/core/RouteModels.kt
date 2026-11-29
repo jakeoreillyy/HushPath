@@ -23,12 +23,27 @@ sealed interface RouteReason {
     data object AwayFromMainRoads : RouteReason
 }
 
+/** What the walker does at the start of a step. Left and right cover every slight, sharp and keep variant. */
+enum class Maneuver { STRAIGHT, LEFT, RIGHT, U_TURN }
+
+/**
+ * One leg of a route. [maneuver] is done where the step starts, then the walker goes on to [end].
+ * [instruction] is Google's own text for it (it names the street), which isn't translated.
+ */
+data class RouteStep(
+    val maneuver: Maneuver,
+    val instruction: String?,
+    val end: RoutePoint
+)
+
 data class RouteResult(
     val path: List<RoutePoint>,
     val distanceKm: Float,
     val minutes: Int,
     val score: Int,
-    val reasons: List<RouteReason> = emptyList()
+    val reasons: List<RouteReason> = emptyList(),
+    /** Empty when the route has no turn-by-turn steps, such as the sample route. */
+    val steps: List<RouteStep> = emptyList()
 )
 
 data class DataFreshness(val crowdsMeasuredMinutesAgo: Int, val worksEstimated: Boolean)

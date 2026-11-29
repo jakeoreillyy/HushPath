@@ -1,5 +1,6 @@
 package ie.hushpath.app.data.routing
 
+import ie.hushpath.app.core.Maneuver
 import ie.hushpath.app.core.RoutePoint
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -174,5 +175,58 @@ class GoogleRoutesClientTest {
     @Test
     fun anUnresolvableHostIsANetworkError() {
         failureOf<RouteException.Network>(clientThrowing(UnresolvedAddressException()))
+    }
+
+    @Test
+    fun asksForTheTurnByTurnSteps() = runBlocking {
+        var request: HttpRequestData? = null
+        val client = clientReplying(HttpStatusCode.OK, TwoRoutes) { request = it }
+
+        client.walkingRoutes(Origin, Destination)
+
+        val mask = request!!.headers["X-Goog-FieldMask"]!!
+        assertTrue(mask.contains("routes.legs.steps.navigationInstruction"))
+        assertTrue(mask.contains("routes.legs.steps.endLocation"))
+    }
+
+    @Test
+    fun readsTheStepsOfARoute() = runBlocking {
+        val body = """
+            {"routes":[{"distanceMeters":900,"duration":"660s","polyline":{"encodedPolyline":"$ENCODED"},
+              "legs":[{"steps":[
+                {"endLocation":{"latLng":{"latitude":53.34,"longitude":-6.26}},
+                 "navigationInstruction":{"maneuver":"DEPART","instructions":"Head north on Main St"}},
+                {"endLocation":{"latLng":{"latitude":53.35,"longitude":-6.25}},
+                 "navigationInstruction":{"maneuver":"TURN_SLIGHT_LEFT","instructions":"Slight left onto Side St"}},
+                {"navigationInstruction":{"maneuver":"TURN_RIGHT"}}
+              ]}]}]}
+        """.trimIndent()
+
+        val steps = clientReplying(HttpStatusCode.OK, body).walkingRoutes(Origin, Destination).single().steps
+
+        // The third step has no end point, so it can't be placed on the route and is left out.
+        assertEquals(2, steps.size)
+        assertEquals(Maneuver.STRAIGHT, steps[0].maneuver)
+        assertEquals("Head north on Main St", steps[0].instruction)
+        assertEquals(RoutePoint(53.34, -6.26), steps[0].end)
+        assertEquals(Maneuver.LEFT, steps[1].maneuver)
+        assertEquals(RoutePoint(53.35, -6.25), steps[1].end)
+    }
+
+    @Test
+    fun aRouteWithoutLegsHasNoSteps() = runBlocking {
+        val routes = clientReplying(HttpStatusCode.OK, TwoRoutes).walkingRoutes(Origin, Destination)
+
+        assertTrue(routes.all { it.steps.isEmpty() })
+    }
+
+    @Test
+    fun maneuverNamesReduceToADirection() {
+        assertEquals(Maneuver.LEFT, "TURN_SHARP_LEFT".toManeuver())
+        assertEquals(Maneuver.LEFT, "KEEP_LEFT".toManeuver())
+        assertEquals(Maneuver.RIGHT, "RAMP_RIGHT".toManeuver())
+        assertEquals(Maneuver.U_TURN, "UTURN_LEFT".toManeuver())
+        assertEquals(Maneuver.STRAIGHT, "STRAIGHT".toManeuver())
+        assertEquals(Maneuver.STRAIGHT, null.toManeuver())
     }
 }

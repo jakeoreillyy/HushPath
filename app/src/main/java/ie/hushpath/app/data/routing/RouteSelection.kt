@@ -49,7 +49,8 @@ private class Analysed(val route: WalkingRoute, val turns: Int) {
         distanceKm = route.distanceMeters / 1000f,
         minutes = max(1, (route.durationSeconds / 60.0).roundToInt()),
         score = calmnessScore(turns / max(route.distanceMeters / 1000.0, MIN_SCORED_KM)),
-        reasons = reasons
+        reasons = reasons,
+        steps = route.steps
     )
 }
 

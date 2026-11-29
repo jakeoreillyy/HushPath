@@ -135,10 +135,12 @@ private data class RouteRequest(
     val destination: Place?,
     val detour: Float,
     val sensoryOptions: Set<SensoryOption>,
-    val attempt: Int
+    val attempt: Int,
+    // Where a walk in progress went off its route, which beats where the trip was planned from.
+    val walkOrigin: RoutePoint? = null
 ) {
-    /** Where to route from: the chosen start, otherwise the user's location. Null if that isn't known. */
-    val from: RoutePoint? get() = if (start != null) start.point else deviceOrigin
+    /** Where to route from: where the walk is, else the chosen start, else the user's location. Null if unknown. */
+    val from: RoutePoint? get() = walkOrigin ?: if (start != null) start.point else deviceOrigin
 }
 
 class PlanViewModel(
@@ -163,6 +165,10 @@ class PlanViewModel(
 
     // Bumped by retryCompare so the same request runs again.
     private val attempt = MutableStateFlow(0)
+
+    // Set while a walk is rerouted from where it left its route. Not part of the trip choices: it is dropped
+    // when the walk ends or the trip changes, so the planned start is never lost.
+    private val walkOrigin = MutableStateFlow<RoutePoint?>(null)
 
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
 
@@ -192,14 +198,15 @@ class PlanViewModel(
     init {
         viewModelScope.launch {
             var lastTrip: Pair<Place?, Place?>? = null
-            combine(choices, routeOrigin, attempt) { choices, origin, attempt ->
+            combine(choices, routeOrigin, attempt, walkOrigin) { choices, origin, attempt, walkOrigin ->
                 RouteRequest(
                     start = choices.start,
                     deviceOrigin = if (choices.start == null) origin else null,
                     destination = choices.destination,
                     detour = choices.detour,
                     sensoryOptions = choices.sensoryOptions,
-                    attempt = attempt
+                    attempt = attempt,
+                    walkOrigin = walkOrigin
                 )
             }
                 .distinctUntilChanged()
@@ -371,6 +378,7 @@ class PlanViewModel(
     private fun choose(target: SearchTarget, change: (TripChoices) -> TripChoices) {
         if (pick?.first == target) clearSearch()
         taps.remove(target)?.cancel()
+        walkOrigin.value = null
         updateChoices(change)
     }
 
@@ -383,6 +391,7 @@ class PlanViewModel(
         // Map taps still being named, which would otherwise choose a place after this.
         taps.values.forEach { it.cancel() }
         taps.clear()
+        walkOrigin.value = null
         // The route request under way is dropped with the choices it was for, and the shown route with it.
         savedStateHandle[CHOICES_KEY] = TripChoices()
     }
@@ -392,6 +401,18 @@ class PlanViewModel(
     fun setSensoryOption(option: SensoryOption, selected: Boolean) = updateChoices {
         val options = if (selected) it.sensoryOptions + option else it.sensoryOptions - option
         it.copy(sensoryOptions = options)
+    }
+
+    /** Finds a new route to the same destination from [point], for a walk that has left its route. */
+    fun rerouteFrom(point: RoutePoint) {
+        walkOrigin.value = point
+        // A new route is wanted even if the walker is back where the last request was made from.
+        attempt.update { it + 1 }
+    }
+
+    /** Goes back to routing from the planned start, once the walk the reroutes were for has ended. */
+    fun endReroutes() {
+        walkOrigin.value = null
     }
 
     /** Asks for the same route again, after a failure. */

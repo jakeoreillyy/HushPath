@@ -1,15 +1,19 @@
 package ie.hushpath.app.ui.walk
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.text.format.DateFormat
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -31,8 +36,10 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
 import ie.hushpath.app.core.DublinCityCentre
+import ie.hushpath.app.core.Maneuver
 import ie.hushpath.app.core.RouteResult
 import ie.hushpath.app.core.SampleRouteComparison
+import ie.hushpath.app.data.location.WalkTrackingService
 import ie.hushpath.app.data.location.hasPreciseLocationPermission
 import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.PlanViewModel
@@ -44,7 +51,7 @@ import ie.hushpath.app.ui.routecompare.SelectedRouteLine
 import ie.hushpath.app.ui.routecompare.routeBounds
 import ie.hushpath.app.ui.theme.HushPathTheme
 import java.text.NumberFormat
-import java.util.Date
+import kotlinx.coroutines.flow.combine
 
 private const val WALK_MAP_ZOOM = 15f
 
@@ -60,15 +67,51 @@ fun ActiveWalkScreen(
     val tripChoices by planViewModel.choices.collectAsStateWithLifecycle()
     val compareState by planViewModel.compareState.collectAsStateWithLifecycle()
     val tripDestination = tripChoices.destination?.name
+    val context = LocalContext.current
 
-    val comparison = (compareState as? RouteCompareUiState.Success)?.comparison
-    val chosenRoute = comparison?.route(tripChoices.route)
-    val summary = comparison?.let { buildWalkSummary(tripChoices, it) }
+    // The walk keeps the last route found, through a reroute that is loading or failed.
+    val chosenRoute by activeWalkViewModel.route.collectAsStateWithLifecycle()
+    // Shared and saved from the plan, as a reroute only covers the rest of the walk.
+    val planned by activeWalkViewModel.planned.collectAsStateWithLifecycle()
+    val summary = planned?.let { buildWalkSummary(tripChoices, it) }
     val walkName = tripDestination ?: stringResource(R.string.walk_unnamed)
     val startName = tripChoices.start?.name ?: stringResource(R.string.walk_current_location)
 
-    LaunchedEffect(tripDestination) {
-        activeWalkViewModel.updateRouteInfo(tripDestination)
+    // Tells the walk each route the plan finds and when it is looking for one. Passed on from a coroutine rather
+    // than recomposition, which stops while the phone is locked, so the walk keeps up with its route then too.
+    LaunchedEffect(Unit) {
+        combine(planViewModel.compareState, planViewModel.choices) { state, choices -> state to choices.route }
+            .collect { (state, type) -> activeWalkViewModel.onRouteState(state, type) }
+    }
+
+    // The walk asks for a new route when the walker leaves the route, or presses Reroute.
+    LaunchedEffect(Unit) {
+        activeWalkViewModel.rerouteRequests.collect { from ->
+            if (from != null) planViewModel.rerouteFrom(from) else planViewModel.retryCompare()
+        }
+    }
+
+    // Tracking runs in a foreground service so it goes on with the phone locked. Counting steps and showing its
+    // notification need permissions, asked once here. If they are refused the walk goes on, with steps estimated.
+    var permissionsAsked by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        WalkTrackingService.start(context)
+    }
+    LaunchedEffect(Unit) {
+        // Without precise location nothing can be tracked, and Android refuses to start the service.
+        if (!hasPreciseLocationPermission(context)) return@LaunchedEffect
+        // A phone without a step counter has nothing to grant the activity permission for.
+        val hasStepCounter = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_STEP_COUNTER)
+        val missing = buildList {
+            if (hasStepCounter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACTIVITY_RECOGNITION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty() || permissionsAsked) {
+            WalkTrackingService.start(context)
+        } else {
+            permissionsAsked = true
+            permissionLauncher.launch(missing.toTypedArray())
+        }
     }
 
     // After the app is killed it can reopen mid-walk, where nothing has found the user, so the route
@@ -76,7 +119,14 @@ fun ActiveWalkScreen(
     LaunchedEffect(Unit) { planViewModel.lookUpOriginIfMissing() }
 
     // Leaves only after the walk is saved, which runs in the ViewModel and so isn't cancelled by leaving.
-    LaunchedEffect(walkEnded) { if (walkEnded) onStopWalk() }
+    LaunchedEffect(walkEnded) {
+        if (walkEnded) {
+            WalkTrackingService.stop(context)
+            // Back to planning from the chosen start, not from where the walk last was.
+            planViewModel.endReroutes()
+            onStopWalk()
+        }
+    }
 
     ActiveWalkContent(
         uiState = uiState,
@@ -85,7 +135,7 @@ fun ActiveWalkScreen(
         shareState = shareState,
         // Only signed-in users can share, and only once there is a route to describe.
         canShare = activeWalkViewModel.canShare && summary != null,
-        onRetryRoute = planViewModel::retryCompare,
+        onRetryRoute = activeWalkViewModel::retryRoute,
         onReroute = activeWalkViewModel::triggerReroute,
         onShare = { summary?.let { activeWalkViewModel.shareWalk(walkName, it) } },
         onConfirmStop = { activeWalkViewModel.stopWalk(summary, startName, walkName) }
@@ -167,211 +217,205 @@ internal fun ActiveWalkContent(
             }
         }
 
-        when (val state = uiState) {
-            ActiveWalkUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-
-            is ActiveWalkUiState.Active -> Column(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                // Keeps the cards clear of the status bar and any display cutout.
+                .safeDrawingPadding()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Card(
                 modifier = Modifier
-                    .fillMaxSize()
-                    // Keeps the cards clear of the status bar and any display cutout.
-                    .safeDrawingPadding()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .fillMaxWidth()
+                    .onSizeChanged { topPanelHeight = with(density) { it.height.toDp() } },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { topPanelHeight = with(density) { it.height.toDp() } },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.walk_next_instruction),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Text(
-                                    text = stringResource(state.weather.condition.labelRes(), formatTime(state.weather.atMillis)),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = stringResource(R.string.walk_next_instruction),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    // Without a route on the map there is nothing to follow, and the status below says why.
+                    val instructionText = when (val instruction = uiState.instruction) {
+                        is WalkInstruction.Turn ->
+                            stringResource(instruction.maneuver.instructionRes(), instruction.distanceMetres)
+                        is WalkInstruction.Arrive ->
+                            stringResource(R.string.turn_instruction_arrive, instruction.distanceMetres)
+                        WalkInstruction.Rerouting -> stringResource(R.string.turn_instruction_rerouting)
+                        null -> if (chosenRoute != null) stringResource(R.string.turn_instruction_follow_map) else null
+                    }
+                    instructionText?.let {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = when (val instruction = state.instruction) {
-                                is WalkInstruction.TurnLeft -> stringResource(
-                                    R.string.turn_instruction_left,
-                                    instruction.streetName,
-                                    instruction.distanceMetres
-                                )
-                                WalkInstruction.Rerouting -> stringResource(R.string.turn_instruction_rerouting)
-                            },
+                            text = it,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        // The walk goes on without a route, so say why there is none on the map.
-                        routeState.takeIf { it !is RouteCompareUiState.Success }?.let { notReady ->
-                            Spacer(modifier = Modifier.height(8.dp))
-                            RouteStatus(notReady, onRetry = onRetryRoute)
-                        }
+                    }
+                    // Google's wording, which names the street.
+                    (uiState.instruction as? WalkInstruction.Turn)?.detail?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    // The walk goes on without a route, so say why there is none, or why a reroute hasn't replaced it.
+                    routeState.takeIf { it !is RouteCompareUiState.Success }?.let { notReady ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        RouteStatus(notReady, onRetry = onRetryRoute)
                     }
                 }
+            }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { bottomPanelHeight = with(density) { it.height.toDp() } }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { bottomPanelHeight = with(density) { it.height.toDp() } }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.steps_card_label),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = NumberFormat.getIntegerInstance().format(state.stepCount),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.time_left_card_label),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = stringResource(R.string.home_estimate, state.minutesLeft),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (shareState == ShareState.SHARED) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                        ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = stringResource(R.string.walk_shared_success),
-                                modifier = Modifier.padding(12.dp),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold
+                                text = stringResource(R.string.steps_card_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                    } else if (shareState == ShareState.SESSION_EXPIRED) {
-                        // No retry button: sharing can't work again until the user logs in.
-                        Text(
-                            text = stringResource(R.string.error_session_expired),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    } else if (canShare) {
-                        if (shareState == ShareState.FAILED) {
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = stringResource(R.string.walk_share_failed),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = onShare,
-                            enabled = shareState != ShareState.SENDING,
-                            modifier = Modifier.fillMaxWidth().height(48.dp).padding(bottom = 8.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(stringResource(R.string.share_walk_button), fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onReroute,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.reroute_button),
-                                style = MaterialTheme.typography.bodyLarge,
+                                text = uiState.stepCount?.let {
+                                    val steps = NumberFormat.getIntegerInstance().format(it)
+                                    if (uiState.stepsEstimated) stringResource(R.string.steps_estimated_format, steps) else steps
+                                } ?: stringResource(R.string.walk_value_unknown),
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
+                    }
 
-                        Button(
-                            onClick = { showConfirmDialog = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError
-                            )
-                        ) {
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = stringResource(R.string.stop_walk_button),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                text = stringResource(R.string.time_left_card_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = uiState.minutesLeft?.let { stringResource(R.string.home_estimate, it) }
+                                    ?: stringResource(R.string.walk_value_unknown),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (shareState == ShareState.SHARED) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.walk_shared_success),
+                            modifier = Modifier.padding(12.dp),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else if (shareState == ShareState.SESSION_EXPIRED) {
+                    // No retry button: sharing can't work again until the user logs in.
+                    Text(
+                        text = stringResource(R.string.error_session_expired),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (canShare) {
+                    if (shareState == ShareState.FAILED) {
+                        Text(
+                            text = stringResource(R.string.walk_share_failed),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onShare,
+                        enabled = shareState != ShareState.SENDING,
+                        modifier = Modifier.fillMaxWidth().height(48.dp).padding(bottom = 8.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(stringResource(R.string.share_walk_button), fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onReroute,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reroute_button),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Button(
+                        onClick = { showConfirmDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.stop_walk_button),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
             }
         }
     }
@@ -403,14 +447,12 @@ internal fun ActiveWalkContent(
     }
 }
 
-private fun WeatherCondition.labelRes(): Int = when (this) {
-    WeatherCondition.RAIN -> R.string.weather_rain_at
+private fun Maneuver.instructionRes(): Int = when (this) {
+    Maneuver.STRAIGHT -> R.string.turn_instruction_straight
+    Maneuver.LEFT -> R.string.turn_instruction_left
+    Maneuver.RIGHT -> R.string.turn_instruction_right
+    Maneuver.U_TURN -> R.string.turn_instruction_u_turn
 }
-
-// Formats a time in the app language, following the phone's 12/24-hour setting.
-@Composable
-private fun formatTime(epochMillis: Long): String =
-    DateFormat.getTimeFormat(LocalContext.current).format(Date(epochMillis))
 
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -418,7 +460,11 @@ private fun formatTime(epochMillis: Long): String =
 fun ActiveWalkScreenPreview() {
     HushPathTheme {
         ActiveWalkContent(
-            uiState = ActiveWalkUiState.Active(),
+            uiState = ActiveWalkUiState(
+                instruction = WalkInstruction.Turn(Maneuver.LEFT, 40, "Turn left onto Wicklow St"),
+                stepCount = 1240,
+                minutesLeft = 6
+            ),
             chosenRoute = SampleRouteComparison.quiet,
             routeState = RouteCompareUiState.Success(SampleRouteComparison),
             shareState = ShareState.IDLE,

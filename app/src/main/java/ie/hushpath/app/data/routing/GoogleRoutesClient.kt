@@ -1,6 +1,8 @@
 package ie.hushpath.app.data.routing
 
+import ie.hushpath.app.core.Maneuver
 import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.RouteStep
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
@@ -25,13 +27,15 @@ import kotlinx.serialization.json.Json
 data class WalkingRoute(
     val path: List<RoutePoint>,
     val distanceMeters: Int,
-    val durationSeconds: Int
+    val durationSeconds: Int,
+    val steps: List<RouteStep> = emptyList()
 )
 
 private const val COMPUTE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
 // Only ask for what is used: Google bills by the fields requested.
-private const val FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline"
+private const val FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline," +
+    "routes.legs.steps.endLocation,routes.legs.steps.navigationInstruction"
 
 /**
  * Asks the Google Routes API for walking routes, including alternatives where Google has them.
@@ -107,7 +111,18 @@ class GoogleRoutesClient(
         } catch (_: IllegalArgumentException) {
             return null
         }
-        return WalkingRoute(path, distanceMeters, seconds.toInt())
+        val steps = legs.flatMap { it.steps }.mapNotNull { it.toRouteStep() }
+        return WalkingRoute(path, distanceMeters, seconds.toInt(), steps)
+    }
+
+    // A step without an end point can't be placed on the route, so it is left out.
+    private fun StepDto.toRouteStep(): RouteStep? {
+        val end = endLocation?.latLng ?: return null
+        return RouteStep(
+            maneuver = navigationInstruction?.maneuver.toManeuver(),
+            instruction = navigationInstruction?.instructions?.takeIf { it.isNotBlank() },
+            end = RoutePoint(end.latitude, end.longitude)
+        )
     }
 }
 
@@ -140,8 +155,30 @@ private data class RouteDto(
     val distanceMeters: Int = 0,
     // Google sends durations as text, like "843s".
     val duration: String? = null,
-    val polyline: PolylineDto? = null
+    val polyline: PolylineDto? = null,
+    val legs: List<LegDto> = emptyList()
 )
+
+@Serializable
+private data class LegDto(val steps: List<StepDto> = emptyList())
+
+@Serializable
+private data class StepDto(
+    val endLocation: WaypointLocation? = null,
+    val navigationInstruction: NavigationInstructionDto? = null
+)
+
+@Serializable
+private data class NavigationInstructionDto(val maneuver: String? = null, val instructions: String? = null)
+
+// Google names many maneuvers (TURN_SLIGHT_LEFT, KEEP_RIGHT, UTURN_LEFT...). Only the direction matters here.
+internal fun String?.toManeuver(): Maneuver = when {
+    this == null -> Maneuver.STRAIGHT
+    startsWith("UTURN") -> Maneuver.U_TURN
+    endsWith("LEFT") -> Maneuver.LEFT
+    endsWith("RIGHT") -> Maneuver.RIGHT
+    else -> Maneuver.STRAIGHT
+}
 
 @Serializable
 private data class PolylineDto(val encodedPolyline: String? = null)

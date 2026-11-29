@@ -48,6 +48,14 @@ internal fun weeklyScores(walks: List<WalkHistoryEntity>, nowMillis: Long): List
     }
 }
 
+/** Totals over every saved walk. Walks saved before steps were counted add to the others but not to steps. */
+internal fun walkStats(walks: List<WalkHistoryEntity>) = WalkStats(
+    walks = walks.size,
+    distanceKm = walks.sumOf { it.distanceKm.toDouble() }.toFloat(),
+    minutes = walks.sumOf { it.durationMinutes },
+    steps = walks.sumOf { (it.steps ?: 0).toLong() }
+)
+
 class HistoryViewModel(
     private val repository: HushPathRepository? = null,
     private val currentUserId: String = HushPathApiClient.instance.localUserId
@@ -72,11 +80,15 @@ class HistoryViewModel(
                                 dayLabelRes = WEEK_DAY_LABELS[dayIndex(entity.timestamp)],
                                 startLocation = entity.startLocation,
                                 destination = entity.destination,
-                                score = entity.score
+                                score = entity.score,
+                                distanceKm = entity.distanceKm,
+                                minutes = entity.durationMinutes,
+                                steps = entity.steps
                             )
                         }
 
                         _uiState.value = HistoryUiState.Success(
+                            stats = walkStats(entities),
                             weeklyScores = weeklyScores(entities, System.currentTimeMillis()),
                             walks = walks
                         )
