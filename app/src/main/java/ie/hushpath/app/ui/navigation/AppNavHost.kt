@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -29,6 +27,7 @@ import ie.hushpath.app.ui.routecompare.RouteCompareScreen
 import ie.hushpath.app.ui.settings.SettingsScreen
 import ie.hushpath.app.ui.settings.SettingsViewModel
 import ie.hushpath.app.ui.walk.ActiveWalkScreen
+import ie.hushpath.app.ui.walk.ActiveWalkViewModel
 
 object Routes {
     const val LOGIN = "login"
@@ -94,36 +93,30 @@ fun AppNavHost() {
             )
         }
         composable(Routes.ACTIVE_WALK) {
+            val activeWalkViewModel: ActiveWalkViewModel = viewModel { ActiveWalkViewModel(walks = repository) }
             ActiveWalkScreen(
                 planViewModel = planViewModel,
+                activeWalkViewModel = activeWalkViewModel,
                 onStopWalk = { navController.popBackStack(Routes.HOME, inclusive = false) }
             )
         }
         composable(Routes.HISTORY) {
-            val historyViewModel: HistoryViewModel = viewModel(
-                factory = object : ViewModelProvider.Factory {
-                    @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                        return HistoryViewModel(repository) as T
-                    }
-                }
-            )
+            val historyViewModel: HistoryViewModel = viewModel { HistoryViewModel(repository) }
             HistoryScreen(viewModel = historyViewModel)
         }
         composable(Routes.SETTINGS) {
-            val settingsViewModel: SettingsViewModel = viewModel(
-                factory = object : ViewModelProvider.Factory {
-                    @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                        return SettingsViewModel(repository) as T
-                    }
-                }
-            )
+            val settingsViewModel: SettingsViewModel = viewModel { SettingsViewModel(repository) }
+            val goToLogin = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.LOGIN) }
             SettingsScreen(
                 // Opens Login on top of Settings, so Back returns here. Signing in from it
-                // clears the whole back stack, leaving a single Home.
+                // clears the whole back stack, leaving a single Home. That keeps a guest's trip,
+                // but logging out drops it, so the next person to use the app doesn't see it.
                 onSignIn = dropUnlessResumed { navController.navigate(Routes.LOGIN) },
-                onLogOut = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.LOGIN) },
+                // The screen has logged out by now, so the trip is cleared even if the tap is too late to navigate.
+                onLogOut = {
+                    planViewModel.clearTrip()
+                    goToLogin()
+                },
                 viewModel = settingsViewModel
             )
         }

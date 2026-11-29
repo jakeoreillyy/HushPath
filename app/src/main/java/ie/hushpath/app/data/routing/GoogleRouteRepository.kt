@@ -3,11 +3,11 @@ package ie.hushpath.app.data.routing
 import android.content.Context
 import android.os.SystemClock
 import ie.hushpath.app.BuildConfig
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.data.appCertSha1
 import ie.hushpath.app.data.hasMapsKey
-import ie.hushpath.app.ui.plan.RouteComparison
-import ie.hushpath.app.ui.plan.RoutePoint
-import ie.hushpath.app.ui.plan.SensoryOption
 
 // Walking routes between two places don't change in minutes, so the same pair is not fetched again.
 private const val CACHE_MS = 5 * 60_000L

@@ -1,6 +1,6 @@
 package ie.hushpath.app.data.routing
 
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.RoutePoint
 
 /** Decodes Google's encoded polyline format (precision 5) into a list of points. */
 object PolylineDecoder {

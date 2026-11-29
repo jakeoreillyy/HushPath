@@ -52,6 +52,8 @@
     <string name="home_find_quiet_route">Find quiet route</string>
     <string name="home_selected_location">Selected location</string>
     <string name="home_pick_a_place">Pick a saved place to find a route.</string>
+    <string name="home_menu_open">Open menu</string>
+    <string name="home_menu_close">Close menu</string>
 
     <string name="walk_history_title">Walk history</string>
     <string name="no_walks_yet">No walks yet</string>
@@ -90,7 +92,12 @@
     <string name="language_english" translatable="false">English</string>
     <string name="language_irish" translatable="false">Gaeilge</string>
     <string name="walk_next_instruction">🧭 Next instruction</string>
-    <string name="turn_instruction_left">Turn left onto %1$s, in %2$d m</string>
+    <string name="turn_instruction_left">Turn left in %1$d m</string>
+    <string name="turn_instruction_right">Turn right in %1$d m</string>
+    <string name="turn_instruction_straight">Continue straight for %1$d m</string>
+    <string name="turn_instruction_u_turn">Make a U-turn in %1$d m</string>
+    <string name="turn_instruction_arrive">Arrive at your destination in %1$d m</string>
+    <string name="turn_instruction_follow_map">Follow the route on the map</string>
     <string name="turn_instruction_rerouting">Recalculating route…</string>
     <string name="steps_card_label">Steps</string>
     <string name="time_left_card_label">Time left</string>
@@ -100,7 +107,6 @@
     <string name="confirm_stop_message">Are you sure you want to end this walk?</string>
     <string name="confirm_stop_yes">End walk</string>
     <string name="confirm_stop_no">Cancel</string>
-    <string name="weather_rain_at">Rain %1$s</string>
     <string name="start_walk_button">Start walk</string>
     <string name="route_compare_title">Route comparison</string>
     <string name="route_compare_destination">Destination: %1$s</string>
@@ -179,4 +185,15 @@
     <string name="feed_walked_to">Walked to %1$s</string>
     <string name="feed_preferences">Preferences: %1$s</string>
     <string name="feed_distance_duration">%1$.1f km · %2$d min</string>
+    <string name="walk_value_unknown" translatable="false">–</string>
+    <!-- Steps worked out from the distance walked, because the phone could not count them. -->
+    <string name="steps_estimated_format" translatable="false">~%1$s</string>
+    <string name="walk_notification_channel">Walk in progress</string>
+    <string name="walk_notification_title">HushPath walk in progress</string>
+    <string name="walk_notification_text">Measuring your distance and steps</string>
+    <string name="stats_title">Your walks</string>
+    <string name="stats_walks_label">Walks</string>
+    <string name="stats_distance_label">Distance</string>
+    <string name="stats_time_label">Time</string>
+    <string name="walk_item_details_steps">%1$.1f km · %2$d min · %3$s steps</string>
 </resources>

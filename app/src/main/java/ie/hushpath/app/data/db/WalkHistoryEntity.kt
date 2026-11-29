@@ -15,5 +15,7 @@ data class WalkHistoryEntity(
     val sensoryTags: String,
     val timestamp: Long,
     // Quietness score of the route walked; null for walks saved before scores were recorded.
-    val score: Int? = null
+    val score: Int? = null,
+    // Steps taken on the walk, counted by the phone or estimated from the distance. Null for older walks.
+    val steps: Int? = null
 )

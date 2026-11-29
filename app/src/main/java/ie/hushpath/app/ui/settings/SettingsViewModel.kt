@@ -4,11 +4,11 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ie.hushpath.app.core.SavedPlace
 import ie.hushpath.app.data.api.ClientUserPreferencesDto
 import ie.hushpath.app.data.api.HushPathApiClient
 import ie.hushpath.app.data.db.UserPreferencesEntity
 import ie.hushpath.app.data.repository.HushPathRepository
-import ie.hushpath.app.ui.plan.SavedPlace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

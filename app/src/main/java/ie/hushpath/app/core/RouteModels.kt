@@ -1,5 +1,6 @@
-package ie.hushpath.app.ui.plan
+package ie.hushpath.app.core
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ie.hushpath.app.R
 import java.io.Serializable
@@ -22,12 +23,27 @@ sealed interface RouteReason {
     data object AwayFromMainRoads : RouteReason
 }
 
+/** What the walker does at the start of a step. Left and right cover every slight, sharp and keep variant. */
+enum class Maneuver { STRAIGHT, LEFT, RIGHT, U_TURN }
+
+/**
+ * One leg of a route. [maneuver] is done where the step starts, then the walker goes on to [end].
+ * [instruction] is Google's own text for it (it names the street), which isn't translated.
+ */
+data class RouteStep(
+    val maneuver: Maneuver,
+    val instruction: String?,
+    val end: RoutePoint
+)
+
 data class RouteResult(
     val path: List<RoutePoint>,
     val distanceKm: Float,
     val minutes: Int,
     val score: Int,
-    val reasons: List<RouteReason> = emptyList()
+    val reasons: List<RouteReason> = emptyList(),
+    /** Empty when the route has no turn-by-turn steps, such as the sample route. */
+    val steps: List<RouteStep> = emptyList()
 )
 
 data class DataFreshness(val crowdsMeasuredMinutesAgo: Int, val worksEstimated: Boolean)
@@ -50,22 +66,6 @@ data class RouteComparison(
 
     /** Google found no other way to walk it, or none within the detour allowed. */
     val isSameRoute: Boolean get() = quiet == shortest
-}
-
-/** Why a route could not be loaded, and what to tell the user, so the screen can say more than "failed". */
-enum class RouteFailure(@param:StringRes val message: Int, val canRetry: Boolean = true) {
-    NETWORK(R.string.route_error_network),
-    QUOTA(R.string.route_error_quota),
-    // Asking again can't fix a rejected key.
-    BAD_KEY(R.string.route_error_bad_key, canRetry = false),
-    OTHER(R.string.route_compare_error)
-}
-
-sealed interface RouteCompareUiState {
-    data object Loading : RouteCompareUiState
-    data class Success(val comparison: RouteComparison) : RouteCompareUiState
-    data object Empty : RouteCompareUiState
-    data class Error(val reason: RouteFailure) : RouteCompareUiState
 }
 
 val SampleRouteComparison = RouteComparison(
@@ -101,3 +101,23 @@ val SampleRouteComparison = RouteComparison(
     ),
     freshness = DataFreshness(crowdsMeasuredMinutesAgo = 4, worksEstimated = true)
 )
+
+// Fixed Dublin coordinates.
+enum class SavedPlace(
+    @param:StringRes val label: Int,
+    @param:DrawableRes val icon: Int,
+    val point: RoutePoint
+) {
+    HOME(R.string.saved_place_home, R.drawable.ic_home, RoutePoint(53.3331, -6.2489)),
+    WORK(R.string.saved_place_work, R.drawable.ic_work, RoutePoint(53.3438, -6.2546)),
+    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe, RoutePoint(53.3412, -6.2631))
+}
+
+enum class SensoryOption(@param:StringRes val label: Int) {
+    AVOID_STEPS(R.string.sensory_avoid_steps),
+    LIT_STREETS(R.string.sensory_lit_streets),
+    PREFER_PARKS(R.string.sensory_prefer_parks),
+    AVOID_BUSY(R.string.sensory_avoid_busy)
+}
+
+const val DEFAULT_DETOUR = 1.5f

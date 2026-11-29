@@ -1,9 +1,9 @@
 package ie.hushpath.app.data.routing
 
-import ie.hushpath.app.ui.plan.RouteComparison
-import ie.hushpath.app.ui.plan.RoutePoint
-import ie.hushpath.app.ui.plan.SampleRouteComparison
-import ie.hushpath.app.ui.plan.SensoryOption
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.SampleRouteComparison
+import ie.hushpath.app.core.SensoryOption
 
 /** Where a walking route comes from, so the app can use live Google routes or sample ones. */
 interface RouteRepository {

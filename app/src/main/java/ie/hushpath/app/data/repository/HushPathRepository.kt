@@ -4,7 +4,12 @@ import android.content.Context
 import ie.hushpath.app.data.db.*
 import kotlinx.coroutines.flow.Flow
 
-class HushPathRepository(private val database: HushPathDatabase) {
+/** The part of the repository that records finished walks, so a ViewModel can be tested without a database. */
+interface WalkHistoryWriter {
+    suspend fun insertWalk(walk: WalkHistoryEntity)
+}
+
+class HushPathRepository(private val database: HushPathDatabase) : WalkHistoryWriter {
 
     companion object {
         @Volatile
@@ -23,7 +28,7 @@ class HushPathRepository(private val database: HushPathDatabase) {
     fun getWalkHistory(userId: String): Flow<List<WalkHistoryEntity>> =
         database.walkHistoryDao().getWalkHistory(userId)
 
-    suspend fun insertWalk(walk: WalkHistoryEntity) =
+    override suspend fun insertWalk(walk: WalkHistoryEntity) =
         database.walkHistoryDao().insertWalk(walk)
 
     fun getSavedPlaces(userId: String): Flow<List<SavedPlaceEntity>> =

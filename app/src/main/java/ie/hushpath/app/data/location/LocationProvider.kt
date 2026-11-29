@@ -11,8 +11,8 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationCompat
 import androidx.core.location.LocationManagerCompat
-import ie.hushpath.app.ui.plan.DublinCityCentre
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.DublinCityCentre
+import ie.hushpath.app.core.RoutePoint
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull

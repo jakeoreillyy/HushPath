@@ -16,22 +16,22 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ie.hushpath.app.R
+import ie.hushpath.app.data.api.errorMessageRes
 
 // App name shows on both login and create account
 @Composable
 fun AuthHeader(spaceBelow: Dp) {
     Text(
         text = stringResource(R.string.app_name),
-        fontSize = 36.sp,
+        style = MaterialTheme.typography.displaySmall,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary
     )
     Spacer(modifier = Modifier.height(8.dp))
     Text(
         text = stringResource(R.string.login_subtitle),
-        fontSize = 14.sp,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(modifier = Modifier.height(spaceBelow))
@@ -72,13 +72,22 @@ fun PasswordField(
         shape = RoundedCornerShape(12.dp),
         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
+            // TextButton's own labelLarge style, the Material style for button text.
             TextButton(onClick = onToggleShowPassword) {
-                Text(
-                    text = stringResource(if (showPassword) R.string.hide else R.string.show),
-                    fontSize = 13.sp
-                )
+                Text(stringResource(if (showPassword) R.string.hide else R.string.show))
             }
         },
         singleLine = true
     )
+}
+
+// The text for an error, in the app language. A code the app doesn't know falls back to the server's own
+// text, and then to a generic "server unreachable".
+@Composable
+internal fun authErrorText(error: AuthError): String = when (error) {
+    AuthError.FillAllFields -> stringResource(R.string.error_fill_all_fields)
+    AuthError.PasswordsMismatch -> stringResource(R.string.error_passwords_mismatch)
+    is AuthError.Server -> errorMessageRes(error.code)?.let { stringResource(it) }
+        ?: error.message
+        ?: stringResource(R.string.error_server_unreachable)
 }

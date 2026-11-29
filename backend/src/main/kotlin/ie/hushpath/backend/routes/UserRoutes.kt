@@ -6,7 +6,6 @@ import ie.hushpath.backend.models.ApiResponse
 import ie.hushpath.backend.models.UserPreferencesDto
 import io.ktor.http.*
 import io.ktor.server.auth.*
-import io.ktor.server.auth.jwt.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -21,10 +20,7 @@ fun Route.userRoutes() {
     authenticate("auth-jwt") {
         route("/user") {
             get("/preferences") {
-                val principal = call.principal<JWTPrincipal>()
-                val userId = principal?.payload?.getClaim("userId")?.asString()
-                    ?: return@get call.respond(HttpStatusCode.Unauthorized)
-
+                val userId = call.userId
                 val prefs = dbQuery {
                     UserPreferencesTable.selectAll().where { UserPreferencesTable.userId eq userId }
                         .singleOrNull()?.let { row ->
@@ -41,12 +37,9 @@ fun Route.userRoutes() {
             }
 
             put("/preferences") {
-                val principal = call.principal<JWTPrincipal>()
-                val userId = principal?.payload?.getClaim("userId")?.asString()
-                    ?: return@put call.respond(HttpStatusCode.Unauthorized)
-
+                val userId = call.userId
                 val dto = runCatching { call.receive<UserPreferencesDto>() }.getOrNull()
-                    ?: return@put call.respond(HttpStatusCode.BadRequest, ApiResponse<UserPreferencesDto>(false, error = "Invalid payload"))
+                    ?: return@put call.respond(HttpStatusCode.BadRequest, ApiResponse<UserPreferencesDto>(false, error = "Invalid payload", code = "INVALID_PAYLOAD"))
                 // Ktor's default JSON accepts NaN and Infinity; `in` is false for both, as well as for out-of-range values.
                 if (dto.defaultDetour !in MIN_DETOUR..MAX_DETOUR) {
                     return@put call.respond(

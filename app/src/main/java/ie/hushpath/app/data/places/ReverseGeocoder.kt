@@ -4,7 +4,7 @@ import android.content.Context
 import android.location.Address
 import android.location.Geocoder
 import android.os.Build
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.RoutePoint
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlinx.coroutines.DelicateCoroutinesApi

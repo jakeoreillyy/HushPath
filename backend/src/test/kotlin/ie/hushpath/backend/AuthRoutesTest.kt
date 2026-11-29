@@ -6,6 +6,7 @@ import ie.hushpath.backend.db.FriendsTable
 import ie.hushpath.backend.db.UsersTable
 import ie.hushpath.backend.db.WalksTable
 import ie.hushpath.backend.models.*
+import ie.hushpath.backend.security.JwtConfig
 import io.ktor.client.call.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
@@ -171,6 +172,23 @@ class AuthRoutesTest {
         val client = jsonClient()
 
         assertEquals(HttpStatusCode.Unauthorized, client.get("/friends").status)
-        assertEquals(HttpStatusCode.Unauthorized, client.get("/walks/feed") { bearerAuth("not-a-real-token") }.status)
+        val badToken = client.get("/walks/feed") { bearerAuth("not-a-real-token") }
+        assertEquals(HttpStatusCode.Unauthorized, badToken.status)
+        assertEquals("UNAUTHORIZED", badToken.body<ApiResponse<Unit>>().code)
+        assertEquals("Bearer realm=\"${JwtConfig.realm}\"", badToken.headers[HttpHeaders.WWWAuthenticate])
+    }
+
+    @Test
+    fun unknownRoutesAndMethodsGetAnApiResponse() = testApplication {
+        application { module() }
+        val client = jsonClient()
+
+        val unknownRoute = client.get("/no-such-route")
+        val wrongMethod = client.delete("/auth/login")
+
+        assertEquals(HttpStatusCode.NotFound, unknownRoute.status)
+        assertEquals("ROUTE_NOT_FOUND", unknownRoute.body<ApiResponse<Unit>>().code)
+        assertEquals(HttpStatusCode.MethodNotAllowed, wrongMethod.status)
+        assertEquals("METHOD_NOT_ALLOWED", wrongMethod.body<ApiResponse<Unit>>().code)
     }
 }
