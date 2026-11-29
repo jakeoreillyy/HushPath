@@ -1,8 +1,8 @@
 package ie.hushpath.app.ui.walk
 
-import ie.hushpath.app.ui.plan.SampleRouteComparison
-import ie.hushpath.app.ui.plan.RouteType
-import ie.hushpath.app.ui.plan.SensoryOption
+import ie.hushpath.app.core.RouteType
+import ie.hushpath.app.core.SampleRouteComparison
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.ui.plan.TripChoices
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

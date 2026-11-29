@@ -1,5 +1,6 @@
-package ie.hushpath.app.ui.plan
+package ie.hushpath.app.core
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ie.hushpath.app.R
 import java.io.Serializable
@@ -52,22 +53,6 @@ data class RouteComparison(
     val isSameRoute: Boolean get() = quiet == shortest
 }
 
-/** Why a route could not be loaded, and what to tell the user, so the screen can say more than "failed". */
-enum class RouteFailure(@param:StringRes val message: Int, val canRetry: Boolean = true) {
-    NETWORK(R.string.route_error_network),
-    QUOTA(R.string.route_error_quota),
-    // Asking again can't fix a rejected key.
-    BAD_KEY(R.string.route_error_bad_key, canRetry = false),
-    OTHER(R.string.route_compare_error)
-}
-
-sealed interface RouteCompareUiState {
-    data object Loading : RouteCompareUiState
-    data class Success(val comparison: RouteComparison) : RouteCompareUiState
-    data object Empty : RouteCompareUiState
-    data class Error(val reason: RouteFailure) : RouteCompareUiState
-}
-
 val SampleRouteComparison = RouteComparison(
     quiet = RouteResult(
         path = listOf(
@@ -101,3 +86,23 @@ val SampleRouteComparison = RouteComparison(
     ),
     freshness = DataFreshness(crowdsMeasuredMinutesAgo = 4, worksEstimated = true)
 )
+
+// Fixed Dublin coordinates.
+enum class SavedPlace(
+    @param:StringRes val label: Int,
+    @param:DrawableRes val icon: Int,
+    val point: RoutePoint
+) {
+    HOME(R.string.saved_place_home, R.drawable.ic_home, RoutePoint(53.3331, -6.2489)),
+    WORK(R.string.saved_place_work, R.drawable.ic_work, RoutePoint(53.3438, -6.2546)),
+    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe, RoutePoint(53.3412, -6.2631))
+}
+
+enum class SensoryOption(@param:StringRes val label: Int) {
+    AVOID_STEPS(R.string.sensory_avoid_steps),
+    LIT_STREETS(R.string.sensory_lit_streets),
+    PREFER_PARKS(R.string.sensory_prefer_parks),
+    AVOID_BUSY(R.string.sensory_avoid_busy)
+}
+
+const val DEFAULT_DETOUR = 1.5f

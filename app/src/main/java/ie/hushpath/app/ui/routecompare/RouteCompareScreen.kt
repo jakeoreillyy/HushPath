@@ -49,15 +49,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ie.hushpath.app.R
-import ie.hushpath.app.ui.plan.DataFreshness
+import ie.hushpath.app.core.DataFreshness
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RouteReason
+import ie.hushpath.app.core.RouteResult
+import ie.hushpath.app.core.RouteType
+import ie.hushpath.app.core.SampleRouteComparison
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
-import ie.hushpath.app.ui.plan.RouteComparison
 import ie.hushpath.app.ui.plan.RouteFailure
-import ie.hushpath.app.ui.plan.RouteReason
-import ie.hushpath.app.ui.plan.RouteResult
-import ie.hushpath.app.ui.plan.RouteType
-import ie.hushpath.app.ui.plan.SampleRouteComparison
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable

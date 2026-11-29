@@ -1,10 +1,10 @@
 package ie.hushpath.app.data.routing
 
-import ie.hushpath.app.ui.plan.DEFAULT_DETOUR
-import ie.hushpath.app.ui.plan.DublinCityCentre
-import ie.hushpath.app.ui.plan.RoutePoint
-import ie.hushpath.app.ui.plan.SampleRouteComparison
-import ie.hushpath.app.ui.plan.SensoryOption
+import ie.hushpath.app.core.DEFAULT_DETOUR
+import ie.hushpath.app.core.DublinCityCentre
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.SampleRouteComparison
+import ie.hushpath.app.core.SensoryOption
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test

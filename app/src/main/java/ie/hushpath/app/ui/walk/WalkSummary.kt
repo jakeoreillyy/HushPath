@@ -1,7 +1,7 @@
 package ie.hushpath.app.ui.walk
 
-import ie.hushpath.app.ui.plan.RouteComparison
-import ie.hushpath.app.ui.plan.SensoryOption
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.ui.plan.TripChoices
 
 // What a finished or shared walk records, taken from the route the user actually chose.

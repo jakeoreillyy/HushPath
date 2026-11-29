@@ -1,11 +1,15 @@
 package ie.hushpath.app.ui.plan
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ie.hushpath.app.R
+import ie.hushpath.app.core.DEFAULT_DETOUR
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.RouteType
+import ie.hushpath.app.core.SavedPlace
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.PlaceSearch
@@ -32,24 +36,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-// Fixed Dublin coordinates.
-enum class SavedPlace(
-    @param:StringRes val label: Int,
-    @param:DrawableRes val icon: Int,
-    val point: RoutePoint
-) {
-    HOME(R.string.saved_place_home, R.drawable.ic_home, RoutePoint(53.3331, -6.2489)),
-    WORK(R.string.saved_place_work, R.drawable.ic_work, RoutePoint(53.3438, -6.2546)),
-    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe, RoutePoint(53.3412, -6.2631))
-}
-
-enum class SensoryOption(@param:StringRes val label: Int) {
-    AVOID_STEPS(R.string.sensory_avoid_steps),
-    LIT_STREETS(R.string.sensory_lit_streets),
-    PREFER_PARKS(R.string.sensory_prefer_parks),
-    AVOID_BUSY(R.string.sensory_avoid_busy)
-}
-
 data class RouteEstimate(
     val minutes: Int,
     val distanceKm: Float,
@@ -57,8 +43,6 @@ data class RouteEstimate(
     /** The quiet route is the shortest one, so there is no "longer than shortest" to tell. */
     val isSameRoute: Boolean = false
 )
-
-const val DEFAULT_DETOUR = 1.5f
 
 val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
 

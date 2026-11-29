@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
-import ie.hushpath.app.ui.plan.SavedPlace
+import ie.hushpath.app.core.SavedPlace
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable

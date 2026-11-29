@@ -1,6 +1,6 @@
 package ie.hushpath.app.data.routing
 
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.RoutePoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

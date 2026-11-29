@@ -1,7 +1,7 @@
 package ie.hushpath.app.data.places
 
-import ie.hushpath.app.ui.plan.Place
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RoutePoint
 
 /** One address or place offered while the user types. It has no location until it is resolved. */
 data class PlaceSuggestion(

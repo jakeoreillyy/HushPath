@@ -30,13 +30,13 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
+import ie.hushpath.app.core.DublinCityCentre
+import ie.hushpath.app.core.RouteResult
+import ie.hushpath.app.core.SampleRouteComparison
 import ie.hushpath.app.data.location.hasPreciseLocationPermission
 import ie.hushpath.app.ui.map.toLatLng
-import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
-import ie.hushpath.app.ui.plan.RouteResult
-import ie.hushpath.app.ui.plan.SampleRouteComparison
 import ie.hushpath.app.ui.routecompare.MinRouteFitHeight
 import ie.hushpath.app.ui.routecompare.RouteFitPadding
 import ie.hushpath.app.ui.routecompare.RouteStatus

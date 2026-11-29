@@ -1,7 +1,7 @@
 package ie.hushpath.app.data.location
 
-import ie.hushpath.app.ui.plan.DublinCityCentre
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.DublinCityCentre
+import ie.hushpath.app.core.RoutePoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
