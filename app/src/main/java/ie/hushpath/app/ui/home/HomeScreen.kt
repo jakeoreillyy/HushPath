@@ -78,7 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -130,10 +129,10 @@ private const val DETOUR_STEPS = 9
 fun HomeScreen(
     viewModel: PlanViewModel,
     onFindQuietRoute: () -> Unit,
-    onNavigateToHistory: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {},
-    onNavigateToFriends: () -> Unit = {},
-    onNavigateToFeed: () -> Unit = {}
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToFriends: () -> Unit,
+    onNavigateToFeed: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val choices by viewModel.choices.collectAsStateWithLifecycle()
@@ -191,12 +190,12 @@ private fun HomeContent(
     origin: Origin? = null,
     locationAccess: LocationAccess = LocationAccess.On,
     routeState: RouteCompareUiState = RouteCompareUiState.Empty,
-    onRetryRoute: () -> Unit = {},
+    onRetryRoute: () -> Unit,
     search: PlaceSearchUiState = PlaceSearchUiState(),
-    onSearchPlaces: (SearchTarget, String) -> Unit = { _, _ -> },
-    onPickSuggestion: (SearchTarget, PlaceSuggestion) -> Unit = { _, _ -> },
-    onRetrySearch: () -> Unit = {},
-    onClearSearch: () -> Unit = {}
+    onSearchPlaces: (SearchTarget, String) -> Unit,
+    onPickSuggestion: (SearchTarget, PlaceSuggestion) -> Unit,
+    onRetrySearch: () -> Unit,
+    onClearSearch: () -> Unit
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
@@ -496,12 +495,12 @@ private fun SearchSection(
     modifier: Modifier = Modifier,
     locationAccess: LocationAccess = LocationAccess.On,
     suggestions: SuggestionsUiState = SuggestionsUiState.Idle,
-    onPickSuggestion: (PlaceSuggestion) -> Unit = {},
-    onRetrySearch: () -> Unit = {},
+    onPickSuggestion: (PlaceSuggestion) -> Unit,
+    onRetrySearch: () -> Unit,
     start: Place? = null,
     @StringRes originHint: Int? = null,
-    onStartClick: () -> Unit = {},
-    onClearStart: () -> Unit = {}
+    onStartClick: () -> Unit,
+    onClearStart: () -> Unit
 ) {
     Column(modifier = modifier) {
         Text(
@@ -698,11 +697,11 @@ private fun RouteOptionsSection(
     modifier: Modifier = Modifier,
     canFindRoute: Boolean = true,
     routeState: RouteCompareUiState = RouteCompareUiState.Empty,
-    onRetryRoute: () -> Unit = {},
+    onRetryRoute: () -> Unit,
     start: Place? = null,
     @StringRes originHint: Int? = null,
-    onStartClick: () -> Unit = {},
-    onClearStart: () -> Unit = {}
+    onStartClick: () -> Unit,
+    onClearStart: () -> Unit
 ) {
     Column(modifier = modifier) {
         StartRow(start = start, originHint = originHint, onClick = onStartClick, onClear = onClearStart)
@@ -827,7 +826,7 @@ private fun RouteOptionsSection(
             Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
             Text(
                 text = stringResource(R.string.home_find_quiet_route),
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -923,6 +922,11 @@ fun HomeScreenPreview() {
             onChooseStartAt = { _, _ -> },
             onDetourChange = {},
             onSensoryOptionChange = { _, _ -> },
+            onRetryRoute = {},
+            onSearchPlaces = { _, _ -> },
+            onPickSuggestion = { _, _ -> },
+            onRetrySearch = {},
+            onClearSearch = {},
             onFindQuietRoute = {},
             onNavigateToHistory = {},
             onNavigateToSettings = {},
@@ -944,7 +948,11 @@ private fun SearchSectionPreview() {
                 savedPlaces = SavedPlace.entries,
                 isLoading = false,
                 onSearch = {},
-                onSavedPlaceClick = {}
+                onSavedPlaceClick = {},
+                onPickSuggestion = {},
+                onRetrySearch = {},
+                onStartClick = {},
+                onClearStart = {}
             )
         }
     }
@@ -969,7 +977,10 @@ private fun RouteOptionsSectionPreview() {
                 onOptionChange = { option, checked ->
                     selectedOptions = if (checked) selectedOptions + option else selectedOptions - option
                 },
-                onFindQuietRoute = {}
+                onFindQuietRoute = {},
+                onRetryRoute = {},
+                onStartClick = {},
+                onClearStart = {}
             )
         }
     }

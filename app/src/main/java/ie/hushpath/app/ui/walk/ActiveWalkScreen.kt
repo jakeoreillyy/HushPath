@@ -18,8 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -32,50 +31,41 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
 import ie.hushpath.app.data.location.hasPreciseLocationPermission
-import ie.hushpath.app.data.api.ClientShareWalkRequest
-import ie.hushpath.app.data.api.HushPathApiClient
-import ie.hushpath.app.data.api.SESSION_EXPIRED
-import ie.hushpath.app.data.db.WalkHistoryEntity
-import ie.hushpath.app.data.repository.HushPathRepository
 import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.plan.DublinCityCentre
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
+import ie.hushpath.app.ui.plan.RouteResult
+import ie.hushpath.app.ui.plan.SampleRouteComparison
 import ie.hushpath.app.ui.routecompare.MinRouteFitHeight
 import ie.hushpath.app.ui.routecompare.RouteFitPadding
 import ie.hushpath.app.ui.routecompare.RouteStatus
 import ie.hushpath.app.ui.routecompare.SelectedRouteLine
 import ie.hushpath.app.ui.routecompare.routeBounds
 import ie.hushpath.app.ui.theme.HushPathTheme
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Date
 
 private const val WALK_MAP_ZOOM = 15f
 
-private enum class ShareState { IDLE, SENDING, SHARED, FAILED, SESSION_EXPIRED }
-
 @Composable
 fun ActiveWalkScreen(
-    planViewModel: PlanViewModel? = null,
-    activeWalkViewModel: ActiveWalkViewModel = viewModel(),
-    onStopWalk: () -> Unit = {}
+    planViewModel: PlanViewModel,
+    activeWalkViewModel: ActiveWalkViewModel,
+    onStopWalk: () -> Unit
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val uiState by activeWalkViewModel.uiState.collectAsState()
-    val tripChoices by planViewModel?.choices?.collectAsState() ?: remember { mutableStateOf(null) }
-    val compareState by planViewModel?.compareState?.collectAsState() ?: remember { mutableStateOf(null) }
-    val tripDestination = tripChoices?.destination?.name
+    val uiState by activeWalkViewModel.uiState.collectAsStateWithLifecycle()
+    val shareState by activeWalkViewModel.shareState.collectAsStateWithLifecycle()
+    val walkEnded by activeWalkViewModel.walkEnded.collectAsStateWithLifecycle()
+    val tripChoices by planViewModel.choices.collectAsStateWithLifecycle()
+    val compareState by planViewModel.compareState.collectAsStateWithLifecycle()
+    val tripDestination = tripChoices.destination?.name
 
     val comparison = (compareState as? RouteCompareUiState.Success)?.comparison
-    val chosenRoute = tripChoices?.let { comparison?.route(it.route) }
-    val summary = tripChoices?.let { choices -> comparison?.let { buildWalkSummary(choices, it) } }
+    val chosenRoute = comparison?.route(tripChoices.route)
+    val summary = comparison?.let { buildWalkSummary(tripChoices, it) }
     val walkName = tripDestination ?: stringResource(R.string.walk_unnamed)
-    val startName = tripChoices?.start?.name ?: stringResource(R.string.walk_current_location)
-    var shareState by remember { mutableStateOf(ShareState.IDLE) }
-    // Only signed-in users have a token, so guests never see the share button.
-    val canShare = HushPathApiClient.instance.authToken != null
+    val startName = tripChoices.start?.name ?: stringResource(R.string.walk_current_location)
 
     LaunchedEffect(tripDestination) {
         activeWalkViewModel.updateRouteInfo(tripDestination)
@@ -83,8 +73,38 @@ fun ActiveWalkScreen(
 
     // After the app is killed it can reopen mid-walk, where nothing has found the user, so the route
     // (and the summary saved when the walk stops) would never arrive.
-    LaunchedEffect(Unit) { planViewModel?.lookUpOriginIfMissing() }
+    LaunchedEffect(Unit) { planViewModel.lookUpOriginIfMissing() }
 
+    // Leaves only after the walk is saved, which runs in the ViewModel and so isn't cancelled by leaving.
+    LaunchedEffect(walkEnded) { if (walkEnded) onStopWalk() }
+
+    ActiveWalkContent(
+        uiState = uiState,
+        chosenRoute = chosenRoute,
+        routeState = compareState,
+        shareState = shareState,
+        // Only signed-in users can share, and only once there is a route to describe.
+        canShare = activeWalkViewModel.canShare && summary != null,
+        onRetryRoute = planViewModel::retryCompare,
+        onReroute = activeWalkViewModel::triggerReroute,
+        onShare = { summary?.let { activeWalkViewModel.shareWalk(walkName, it) } },
+        onConfirmStop = { activeWalkViewModel.stopWalk(summary, startName, walkName) }
+    )
+}
+
+@Composable
+internal fun ActiveWalkContent(
+    uiState: ActiveWalkUiState,
+    chosenRoute: RouteResult?,
+    routeState: RouteCompareUiState,
+    shareState: ShareState,
+    canShare: Boolean,
+    onRetryRoute: () -> Unit,
+    onReroute: () -> Unit,
+    onShare: () -> Unit,
+    onConfirmStop: () -> Unit
+) {
+    val context = LocalContext.current
     var showConfirmDialog by remember { mutableStateOf(false) }
 
     BackHandler { showConfirmDialog = true }
@@ -174,7 +194,7 @@ fun ActiveWalkScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.walk_next_instruction),
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -185,7 +205,7 @@ fun ActiveWalkScreen(
                                 Text(
                                     text = stringResource(state.weather.condition.labelRes(), formatTime(state.weather.atMillis)),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -201,14 +221,14 @@ fun ActiveWalkScreen(
                                 )
                                 WalkInstruction.Rerouting -> stringResource(R.string.turn_instruction_rerouting)
                             },
-                            fontSize = 20.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         // The walk goes on without a route, so say why there is none on the map.
-                        compareState?.takeIf { it !is RouteCompareUiState.Success }?.let { routeState ->
+                        routeState.takeIf { it !is RouteCompareUiState.Success }?.let { notReady ->
                             Spacer(modifier = Modifier.height(8.dp))
-                            RouteStatus(routeState, onRetry = { planViewModel?.retryCompare() })
+                            RouteStatus(notReady, onRetry = onRetryRoute)
                         }
                     }
                 }
@@ -230,13 +250,13 @@ fun ActiveWalkScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.steps_card_label),
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = NumberFormat.getIntegerInstance().format(state.stepCount),
-                                    fontSize = 22.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -251,13 +271,13 @@ fun ActiveWalkScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.time_left_card_label),
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.home_estimate, state.minutesLeft),
-                                    fontSize = 22.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -285,37 +305,20 @@ fun ActiveWalkScreen(
                         Text(
                             text = stringResource(R.string.error_session_expired),
                             color = MaterialTheme.colorScheme.error,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
-                    } else if (canShare && summary != null) {
+                    } else if (canShare) {
                         if (shareState == ShareState.FAILED) {
                             Text(
                                 text = stringResource(R.string.walk_share_failed),
                                 color = MaterialTheme.colorScheme.error,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
                         OutlinedButton(
-                            onClick = {
-                                shareState = ShareState.SENDING
-                                scope.launch {
-                                    val response = HushPathApiClient.instance.shareWalk(
-                                        ClientShareWalkRequest(
-                                            destination = walkName,
-                                            distanceKm = summary.distanceKm,
-                                            durationMinutes = summary.durationMinutes,
-                                            sensoryTags = summary.sensoryTags
-                                        )
-                                    )
-                                    shareState = when {
-                                        response.success -> ShareState.SHARED
-                                        response.code == SESSION_EXPIRED -> ShareState.SESSION_EXPIRED
-                                        else -> ShareState.FAILED
-                                    }
-                                }
-                            },
+                            onClick = onShare,
                             enabled = shareState != ShareState.SENDING,
                             modifier = Modifier.fillMaxWidth().height(48.dp).padding(bottom = 8.dp),
                             shape = RoundedCornerShape(12.dp)
@@ -331,7 +334,7 @@ fun ActiveWalkScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { activeWalkViewModel.triggerReroute() },
+                            onClick = onReroute,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp),
@@ -343,7 +346,7 @@ fun ActiveWalkScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.reroute_button),
-                                fontSize = 16.sp,
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -362,7 +365,7 @@ fun ActiveWalkScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.stop_walk_button),
-                                fontSize = 16.sp,
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -382,24 +385,7 @@ fun ActiveWalkScreen(
                 TextButton(
                     onClick = {
                         showConfirmDialog = false
-                        // Navigate only after saving: leaving the screen would cancel this scope mid-insert.
-                        scope.launch {
-                            summary?.let {
-                                HushPathRepository.getInstance(context).insertWalk(
-                                    WalkHistoryEntity(
-                                        userId = HushPathApiClient.instance.localUserId,
-                                        startLocation = startName,
-                                        destination = walkName,
-                                        distanceKm = it.distanceKm,
-                                        durationMinutes = it.durationMinutes,
-                                        sensoryTags = it.sensoryTags,
-                                        timestamp = System.currentTimeMillis(),
-                                        score = it.score
-                                    )
-                                )
-                            }
-                            onStopWalk()
-                        }
+                        onConfirmStop()
                     }
                 ) {
                     Text(
@@ -431,6 +417,16 @@ private fun formatTime(epochMillis: Long): String =
 @Composable
 fun ActiveWalkScreenPreview() {
     HushPathTheme {
-        ActiveWalkScreen()
+        ActiveWalkContent(
+            uiState = ActiveWalkUiState.Active(),
+            chosenRoute = SampleRouteComparison.quiet,
+            routeState = RouteCompareUiState.Success(SampleRouteComparison),
+            shareState = ShareState.IDLE,
+            canShare = true,
+            onRetryRoute = {},
+            onReroute = {},
+            onShare = {},
+            onConfirmStop = {}
+        )
     }
 }

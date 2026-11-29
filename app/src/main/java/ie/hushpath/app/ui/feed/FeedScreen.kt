@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
@@ -42,8 +41,8 @@ private val SampleFeed = FeedUiState.Success(
 
 @Composable
 fun FeedScreen(
-    viewModel: FeedViewModel = viewModel(),
-    onNavigateToLogin: () -> Unit = {}
+    onNavigateToLogin: () -> Unit,
+    viewModel: FeedViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -53,8 +52,8 @@ fun FeedScreen(
 @Composable
 fun FeedContent(
     state: FeedUiState = SampleFeed,
-    onNavigateToLogin: () -> Unit = {},
-    onRetry: () -> Unit = {}
+    onNavigateToLogin: () -> Unit,
+    onRetry: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -68,7 +67,7 @@ fun FeedContent(
         ) {
             Text(
                 text = stringResource(R.string.feed_title),
-                fontSize = 28.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -90,7 +89,7 @@ fun FeedContent(
                 ) {
                     Text(
                         text = stringResource(R.string.no_feed_items),
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -138,7 +137,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
                 Text(
                     text = walk.senderName,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Surface(
@@ -148,7 +147,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
                     Text(
                         text = stringResource(R.string.feed_distance_duration, walk.distanceKm, walk.durationMinutes),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -157,7 +156,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.feed_walked_to, walk.destination),
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
             if (walk.sensoryTags.isNotBlank()) {
@@ -166,7 +165,7 @@ private fun SharedWalkCard(walk: ClientSharedWalkDto) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(R.string.feed_preferences, tags),
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -187,7 +186,7 @@ private fun GuestFeedCard(@StringRes messageRes: Int, onNavigateToLogin: () -> U
         ) {
             Text(
                 text = stringResource(messageRes),
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -203,6 +202,6 @@ private fun GuestFeedCard(@StringRes messageRes: Int, onNavigateToLogin: () -> U
 @Composable
 fun FeedScreenPreview() {
     HushPathTheme {
-        FeedContent()
+        FeedContent(onNavigateToLogin = {}, onRetry = {})
     }
 }

@@ -16,7 +16,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
@@ -78,7 +77,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
         ) {
             Text(
                 text = stringResource(R.string.walk_history_title),
-                fontSize = 28.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -94,7 +93,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                 ) {
                     Text(
                         text = stringResource(R.string.no_walks_yet),
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Medium
                     )
@@ -115,7 +114,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.this_week_label),
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -170,7 +169,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.recent_walks_label),
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -192,14 +191,14 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                 Column {
                                     Text(
                                         text = stringResource(walk.dayLabelRes),
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = stringResource(R.string.walk_route_format, walk.startLocation, walk.destination),
-                                        fontSize = 15.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -211,7 +210,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                     Text(
                                         text = stringResource(R.string.score_format, walk.score),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )

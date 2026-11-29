@@ -1,9 +1,16 @@
 package ie.hushpath.app.ui.walk
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ie.hushpath.app.data.api.ClientShareWalkRequest
+import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.api.SESSION_EXPIRED
+import ie.hushpath.app.data.db.WalkHistoryEntity
+import ie.hushpath.app.data.repository.WalkHistoryWriter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 // The state holds data only. The screen turns it into text with string resources
 // so every label follows the app language.
@@ -30,7 +37,70 @@ sealed interface ActiveWalkUiState {
     ) : ActiveWalkUiState
 }
 
-class ActiveWalkViewModel : ViewModel() {
+enum class ShareState { IDLE, SENDING, SHARED, FAILED, SESSION_EXPIRED }
+
+// Sharing and saving run in viewModelScope, so rotating the phone doesn't cancel them mid-request.
+class ActiveWalkViewModel(
+    private val walks: WalkHistoryWriter,
+    private val apiClient: HushPathApiClient = HushPathApiClient.instance,
+    private val clock: () -> Long = System::currentTimeMillis
+) : ViewModel() {
+
+    private val _shareState = MutableStateFlow(ShareState.IDLE)
+    val shareState: StateFlow<ShareState> = _shareState.asStateFlow()
+
+    // True once the walk is saved and the user may leave. The screen navigates on it.
+    private val _walkEnded = MutableStateFlow(false)
+    val walkEnded: StateFlow<Boolean> = _walkEnded.asStateFlow()
+
+    /** Only signed-in users have a token, so guests never see the share button. */
+    val canShare: Boolean get() = apiClient.authToken != null
+
+    fun shareWalk(destination: String, summary: WalkSummary) {
+        if (_shareState.value == ShareState.SENDING) return
+        _shareState.value = ShareState.SENDING
+        viewModelScope.launch {
+            val response = apiClient.shareWalk(
+                ClientShareWalkRequest(
+                    destination = destination,
+                    distanceKm = summary.distanceKm,
+                    durationMinutes = summary.durationMinutes,
+                    sensoryTags = summary.sensoryTags
+                )
+            )
+            _shareState.value = when {
+                response.success -> ShareState.SHARED
+                response.code == SESSION_EXPIRED -> ShareState.SESSION_EXPIRED
+                else -> ShareState.FAILED
+            }
+        }
+    }
+
+    // Set on the first stop, so confirming again (Back reopens the dialog) during the save can't save the walk twice.
+    private var stopping = false
+
+    /** Saves the walk to the history (when there is a [summary] to save), then sets [walkEnded]. */
+    fun stopWalk(summary: WalkSummary?, startName: String, destination: String) {
+        if (stopping) return
+        stopping = true
+        viewModelScope.launch {
+            summary?.let {
+                walks.insertWalk(
+                    WalkHistoryEntity(
+                        userId = apiClient.localUserId,
+                        startLocation = startName,
+                        destination = destination,
+                        distanceKm = it.distanceKm,
+                        durationMinutes = it.durationMinutes,
+                        sensoryTags = it.sensoryTags,
+                        timestamp = clock(),
+                        score = it.score
+                    )
+                )
+            }
+            _walkEnded.value = true
+        }
+    }
 
     private val _uiState = MutableStateFlow<ActiveWalkUiState>(ActiveWalkUiState.Active())
     val uiState: StateFlow<ActiveWalkUiState> = _uiState.asStateFlow()

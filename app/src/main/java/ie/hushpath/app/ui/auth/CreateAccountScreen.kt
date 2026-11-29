@@ -10,39 +10,58 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
-import ie.hushpath.app.data.api.ClientAuthRequest
-import ie.hushpath.app.data.api.HushPathApiClient
-import ie.hushpath.app.data.api.errorMessageRes
 import ie.hushpath.app.ui.theme.HushPathTheme
-import kotlinx.coroutines.launch
 
 @Composable
 fun CreateAccountScreen(
     onNavigateToLogin: () -> Unit,
     onContinueAsGuest: () -> Unit,
-    onCreateAccount: () -> Unit
+    onCreateAccount: () -> Unit,
+    viewModel: CreateAccountViewModel = viewModel()
 ) {
-    var firstName by remember { mutableStateOf("") }
-    var lastName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var showPassword by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
-    val fillFieldsError = stringResource(R.string.error_fill_all_fields)
-    val passwordMismatchError = stringResource(R.string.error_passwords_mismatch)
-    val unreachableError = stringResource(R.string.error_server_unreachable)
+    // Registering runs in the ViewModel, so it survives rotation. The screen only reacts to the result.
+    LaunchedEffect(state.signedIn) { if (state.signedIn) onCreateAccount() }
+
+    CreateAccountContent(
+        state = state,
+        onFirstNameChange = viewModel::onFirstNameChange,
+        onLastNameChange = viewModel::onLastNameChange,
+        onEmailChange = viewModel::onEmailChange,
+        onPasswordChange = viewModel::onPasswordChange,
+        onConfirmPasswordChange = viewModel::onConfirmPasswordChange,
+        onToggleShowPassword = viewModel::toggleShowPassword,
+        onCreateAccount = viewModel::createAccount,
+        onNavigateToLogin = onNavigateToLogin,
+        onContinueAsGuest = {
+            viewModel.continueAsGuest()
+            onContinueAsGuest()
+        }
+    )
+}
+
+@Composable
+internal fun CreateAccountContent(
+    state: CreateAccountUiState,
+    onFirstNameChange: (String) -> Unit,
+    onLastNameChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onToggleShowPassword: () -> Unit,
+    onCreateAccount: () -> Unit,
+    onNavigateToLogin: () -> Unit,
+    onContinueAsGuest: () -> Unit
+) {
+    val errorText = state.error?.let { authErrorText(it) }
 
     // safeDrawingPadding keeps content above the keyboard; the Column scrolls when it doesn't fit.
     Box(
@@ -62,64 +81,49 @@ fun CreateAccountScreen(
             AuthHeader(spaceBelow = 32.dp)
 
             AuthTextField(
-                value = firstName,
-                onValueChange = {
-                    firstName = it
-                    errorMessage = null
-                },
+                value = state.firstName,
+                onValueChange = onFirstNameChange,
                 label = stringResource(R.string.first_name_label)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             AuthTextField(
-                value = lastName,
-                onValueChange = {
-                    lastName = it
-                    errorMessage = null
-                },
+                value = state.lastName,
+                onValueChange = onLastNameChange,
                 label = stringResource(R.string.last_name_label)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             AuthTextField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    errorMessage = null
-                },
+                value = state.email,
+                onValueChange = onEmailChange,
                 label = stringResource(R.string.email_label)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             PasswordField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    errorMessage = null
-                },
+                value = state.password,
+                onValueChange = onPasswordChange,
                 label = stringResource(R.string.password_label),
-                showPassword = showPassword,
-                onToggleShowPassword = { showPassword = !showPassword },
+                showPassword = state.showPassword,
+                onToggleShowPassword = onToggleShowPassword,
                 supportingText = stringResource(R.string.password_requirements)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             PasswordField(
-                value = confirmPassword,
-                onValueChange = {
-                    confirmPassword = it
-                    errorMessage = null
-                },
+                value = state.confirmPassword,
+                onValueChange = onConfirmPasswordChange,
                 label = stringResource(R.string.confirm_password_label),
-                showPassword = showPassword,
-                onToggleShowPassword = { showPassword = !showPassword }
+                showPassword = state.showPassword,
+                onToggleShowPassword = onToggleShowPassword
             )
 
-            if (errorMessage != null) {
+            if (errorText != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -127,10 +131,10 @@ fun CreateAccountScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = errorMessage.orEmpty(),
+                        text = errorText,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(12.dp),
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -139,38 +143,14 @@ fun CreateAccountScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
-                onClick = {
-                    if (firstName.isBlank() || email.isBlank() || password.isBlank() || confirmPassword.isBlank()) {
-                        errorMessage = fillFieldsError
-                        return@Button
-                    }
-                    if (password != confirmPassword) {
-                        errorMessage = passwordMismatchError
-                        return@Button
-                    }
-                    isLoading = true
-                    errorMessage = null
-                    scope.launch {
-                        val response = HushPathApiClient.instance.register(
-                            ClientAuthRequest(email = email.trim(), password = password, username = "${firstName.trim()} ${lastName.trim()}".trim())
-                        )
-                        isLoading = false
-                        if (response.success && response.data != null) {
-                            onCreateAccount()
-                        } else {
-                            errorMessage = errorMessageRes(response.code)?.let { resources.getString(it) }
-                                ?: response.error
-                                ?: unreachableError
-                        }
-                    }
-                },
-                enabled = !isLoading,
+                onClick = onCreateAccount,
+                enabled = !state.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                if (isLoading) {
+                if (state.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -179,7 +159,7 @@ fun CreateAccountScreen(
                 } else {
                     Text(
                         text = stringResource(R.string.create_account),
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -195,14 +175,14 @@ fun CreateAccountScreen(
                 Text(
                     text = stringResource(R.string.already_have_account),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 TextButton(onClick = onNavigateToLogin) {
                     Text(
                         text = stringResource(R.string.login),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -217,19 +197,16 @@ fun CreateAccountScreen(
                 Text(
                     text = stringResource(R.string.look_around_prompt),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 TextButton(
-                    onClick = {
-                        HushPathApiClient.instance.continueAsGuest()
-                        onContinueAsGuest()
-                    }
+                    onClick = onContinueAsGuest
                 ) {
                     Text(
                         text = stringResource(R.string.continue_as_guest),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -242,6 +219,17 @@ fun CreateAccountScreen(
 @Composable
 fun CreateAccountScreenPreview() {
     HushPathTheme {
-        CreateAccountScreen(onNavigateToLogin = {}, onContinueAsGuest = {}, onCreateAccount = {})
+        CreateAccountContent(
+            state = CreateAccountUiState(),
+            onFirstNameChange = {},
+            onLastNameChange = {},
+            onEmailChange = {},
+            onPasswordChange = {},
+            onConfirmPasswordChange = {},
+            onToggleShowPassword = {},
+            onCreateAccount = {},
+            onNavigateToLogin = {},
+            onContinueAsGuest = {}
+        )
     }
 }
