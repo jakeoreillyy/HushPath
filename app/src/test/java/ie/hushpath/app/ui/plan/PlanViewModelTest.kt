@@ -1,6 +1,15 @@
 package ie.hushpath.app.ui.plan
 
 import androidx.lifecycle.SavedStateHandle
+import ie.hushpath.app.core.DEFAULT_DETOUR
+import ie.hushpath.app.core.DublinCityCentre
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.RouteType
+import ie.hushpath.app.core.SampleRouteComparison
+import ie.hushpath.app.core.SavedPlace
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.data.location.FallbackReason
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
@@ -343,6 +352,31 @@ class PlanViewModelTest {
 
         routes.calls.last().answer.complete(SampleRouteComparison)
         assertEquals(RouteCompareUiState.Success(SampleRouteComparison), viewModel.compareState.value)
+    }
+
+    @Test
+    fun aWalkIsReroutedFromWhereItIsThenPlannedFromItsStartAgain() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        settle()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+        val offRoute = RoutePoint(53.3450, -6.2500)
+
+        viewModel.rerouteFrom(offRoute)
+        settle()
+        assertEquals(offRoute, routes.calls.last().origin)
+        assertEquals(Work.point, routes.calls.last().destination)
+        // From the same point again: a walker back where the last reroute was still gets a new route.
+        viewModel.rerouteFrom(offRoute)
+        settle()
+        assertEquals(3, routes.calls.size)
+
+        viewModel.endReroutes()
+        settle()
+
+        assertEquals(Station.point, routes.calls.last().origin)
     }
 
     @Test
@@ -718,6 +752,77 @@ class PlanViewModelTest {
         viewModel.setSensoryOption(SensoryOption.PREFER_PARKS, selected = false)
 
         assertEquals(setOf(SensoryOption.AVOID_STEPS), viewModel.choices.value.sensoryOptions)
+    }
+
+    @Test
+    fun clearingTheTripForgetsTheChoicesTheRouteAndTheSearch() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        viewModel.setDetour(1.8f)
+        viewModel.setSensoryOption(SensoryOption.LIT_STREETS, selected = true)
+        settle()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+
+        viewModel.clearTrip()
+
+        assertEquals(TripChoices(), viewModel.choices.value)
+        assertEquals(RouteCompareUiState.Empty, viewModel.compareState.value)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).route)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).estimate)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
+    }
+
+    @Test
+    fun clearingTheTripKeepsWhereTheUserIs() {
+        val viewModel = newViewModelAtHome(FakeRouteRepository())
+        viewModel.chooseDestination(Work)
+
+        viewModel.clearTrip()
+
+        assertEquals(AtHome, viewModel.origin.value)
+    }
+
+    @Test
+    fun aRouteAnsweredAfterClearingTheTripIsIgnored() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseDestination(Work)
+        settle()
+
+        viewModel.clearTrip()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+        settle()
+
+        assertEquals(RouteCompareUiState.Empty, viewModel.compareState.value)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).route)
+    }
+
+    @Test
+    fun aMapTapNamedAfterClearingTheTripChoosesNothing() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+
+        viewModel.clearTrip()
+        names.lookups.single().second.complete("12 Pearse Street")
+
+        assertNull(viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun aSuggestionResolvedAfterClearingTheTripChoosesNothing() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+
+        viewModel.clearTrip()
+        places.resolves.single().second.complete(Station)
+
+        assertNull(viewModel.choices.value.destination)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
     }
 
     @Test

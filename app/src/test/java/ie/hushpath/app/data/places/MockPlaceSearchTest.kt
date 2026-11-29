@@ -1,7 +1,7 @@
 package ie.hushpath.app.data.places
 
-import ie.hushpath.app.ui.plan.Place
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RoutePoint
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

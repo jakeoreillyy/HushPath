@@ -2,10 +2,11 @@ package ie.hushpath.app.data.places
 
 import android.content.Context
 import ie.hushpath.app.BuildConfig
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.SavedPlace
 import ie.hushpath.app.data.appCertSha1
 import ie.hushpath.app.data.hasMapsKey
-import ie.hushpath.app.ui.plan.Place
-import ie.hushpath.app.ui.plan.RoutePoint
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine

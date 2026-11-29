@@ -1,9 +1,9 @@
 package ie.hushpath.app.data.routing
 
-import ie.hushpath.app.ui.plan.RouteComparison
-import ie.hushpath.app.ui.plan.RoutePoint
-import ie.hushpath.app.ui.plan.RouteReason
-import ie.hushpath.app.ui.plan.RouteResult
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.RouteReason
+import ie.hushpath.app.core.RouteResult
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -49,7 +49,8 @@ private class Analysed(val route: WalkingRoute, val turns: Int) {
         distanceKm = route.distanceMeters / 1000f,
         minutes = max(1, (route.durationSeconds / 60.0).roundToInt()),
         score = calmnessScore(turns / max(route.distanceMeters / 1000.0, MIN_SCORED_KM)),
-        reasons = reasons
+        reasons = reasons,
+        steps = route.steps
     )
 }
 

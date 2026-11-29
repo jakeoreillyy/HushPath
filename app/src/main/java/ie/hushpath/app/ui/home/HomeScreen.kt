@@ -3,6 +3,7 @@ package ie.hushpath.app.ui.home
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,17 +17,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -40,10 +46,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerDefaults
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -51,12 +63,14 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,7 +92,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -91,33 +104,34 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import ie.hushpath.app.R
+import ie.hushpath.app.core.DEFAULT_DETOUR
+import ie.hushpath.app.core.DublinCityCentre
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.SavedPlace
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.data.location.FallbackReason
 import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.PlaceSuggestion
 import ie.hushpath.app.ui.map.toLatLng
 import ie.hushpath.app.ui.map.toRoutePoint
-import ie.hushpath.app.ui.plan.DEFAULT_DETOUR
-import ie.hushpath.app.ui.plan.DublinCityCentre
-import ie.hushpath.app.ui.plan.Place
 import ie.hushpath.app.ui.plan.PlaceSearchUiState
 import ie.hushpath.app.ui.plan.PlanUiState
 import ie.hushpath.app.ui.plan.PlanViewModel
 import ie.hushpath.app.ui.plan.RouteCompareUiState
-import ie.hushpath.app.ui.plan.RouteComparison
 import ie.hushpath.app.ui.plan.RouteEstimate
-import ie.hushpath.app.ui.plan.RoutePoint
 import ie.hushpath.app.ui.plan.SampleEstimate
-import ie.hushpath.app.ui.plan.SavedPlace
 import ie.hushpath.app.ui.plan.SearchTarget
-import ie.hushpath.app.ui.plan.SensoryOption
 import ie.hushpath.app.ui.plan.SuggestionsUiState
 import ie.hushpath.app.ui.plan.TripChoices
-import ie.hushpath.app.ui.routecompare.RouteLines
 import ie.hushpath.app.ui.routecompare.MinRouteFitHeight
 import ie.hushpath.app.ui.routecompare.RouteFitPadding
+import ie.hushpath.app.ui.routecompare.RouteLines
 import ie.hushpath.app.ui.routecompare.RouteStatus
 import ie.hushpath.app.ui.routecompare.routeBounds
 import ie.hushpath.app.ui.theme.HushPathTheme
+import kotlinx.coroutines.launch
 
 private const val CITY_ZOOM = 14f
 
@@ -126,14 +140,20 @@ private const val MIN_DETOUR = 1f
 private const val MAX_DETOUR = 2f
 private const val DETOUR_STEPS = 9
 
+// The menu takes two thirds of the screen's width, so the map still shows beside it.
+private const val MenuWidthFraction = 2f / 3f
+
+// The menu button (48dp) and the space around it, which the menu leaves clear at its top.
+private val MenuButtonRowHeight = 64.dp
+
 @Composable
 fun HomeScreen(
     viewModel: PlanViewModel,
     onFindQuietRoute: () -> Unit,
-    onNavigateToHistory: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {},
-    onNavigateToFriends: () -> Unit = {},
-    onNavigateToFeed: () -> Unit = {}
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToFriends: () -> Unit,
+    onNavigateToFeed: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val choices by viewModel.choices.collectAsStateWithLifecycle()
@@ -191,18 +211,25 @@ private fun HomeContent(
     origin: Origin? = null,
     locationAccess: LocationAccess = LocationAccess.On,
     routeState: RouteCompareUiState = RouteCompareUiState.Empty,
-    onRetryRoute: () -> Unit = {},
+    onRetryRoute: () -> Unit,
     search: PlaceSearchUiState = PlaceSearchUiState(),
-    onSearchPlaces: (SearchTarget, String) -> Unit = { _, _ -> },
-    onPickSuggestion: (SearchTarget, PlaceSuggestion) -> Unit = { _, _ -> },
-    onRetrySearch: () -> Unit = {},
-    onClearSearch: () -> Unit = {}
+    onSearchPlaces: (SearchTarget, String) -> Unit,
+    onPickSuggestion: (SearchTarget, PlaceSuggestion) -> Unit,
+    onRetrySearch: () -> Unit,
+    onClearSearch: () -> Unit
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val resources = LocalResources.current
     var panelHeight by remember { mutableStateOf(0.dp) }
-    var chipsHeight by remember { mutableStateOf(0.dp) }
+    var menuButtonHeight by remember { mutableStateOf(0.dp) }
+
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    // True from the moment the menu is told to open until it has finished closing, so the button flips at once.
+    val menuOpen = drawerState.targetValue == DrawerValue.Open
+    // Where the menu and its button keep clear of the status bar, the navigation bar and any cut-out.
+    val menuInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
     var query by rememberSaveable { mutableStateOf("") }
     var startQuery by rememberSaveable { mutableStateOf("") }
@@ -227,139 +254,172 @@ private fun HomeContent(
         if (pickingStart && search.target == null) closeStartPicker()
     }
 
+    fun openMenu() {
+        focusManager.clearFocus()
+        scope.launch { drawerState.open() }
+    }
+
+    fun closeMenu() {
+        scope.launch { drawerState.close() }
+    }
+
+    // Closes the menu as the user leaves, so it isn't still open when they come back.
+    fun goTo(destination: () -> Unit) {
+        closeMenu()
+        destination()
+    }
+
     BackHandler(enabled = choices.destination != null, onBack = onClearDestination)
     // Registered after, so back closes the start picker before it clears the destination.
     BackHandler(enabled = choosingStart, onBack = ::closeStartPicker)
+    // Registered last, so back closes the menu before anything behind it.
+    BackHandler(enabled = menuOpen, onBack = ::closeMenu)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HomeMap(
-            topPadding = chipsHeight,
-            bottomPadding = panelHeight,
-            origin = origin,
-            start = choices.start?.point,
-            destination = choices.destination?.point,
-            route = success?.route,
-            // A tap sets the start while the picker asks for one, otherwise the destination while none is set.
-            onPlaceClick = { point, name ->
-                // A labelled place has its name, a bare spot is named by its address once that is found.
-                val fallbackName = resources.getString(R.string.home_selected_location)
-                if (choosingStart) {
-                    if (name != null) onChooseStart(Place(name, point)) else onChooseStartAt(point, fallbackName)
-                    closeStartPicker()
-                } else if (choices.destination == null) {
-                    focusManager.clearFocus()
-                    onClearSearch()
-                    if (name != null) {
-                        onChooseDestination(Place(name, point))
+        ModalNavigationDrawer(
+            drawerContent = {
+                HomeMenu(
+                    insets = menuInsets,
+                    onNavigateToFriends = { goTo(onNavigateToFriends) },
+                    onNavigateToFeed = { goTo(onNavigateToFeed) },
+                    onNavigateToHistory = { goTo(onNavigateToHistory) },
+                    onNavigateToSettings = { goTo(onNavigateToSettings) }
+                )
+            },
+            drawerState = drawerState,
+            // Swiping to open would fight the map's own panning, so only the button opens the menu.
+            // Once it is open, swiping it shut is fine.
+            gesturesEnabled = drawerState.isOpen
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                HomeMap(
+                    topPadding = menuButtonHeight,
+                    bottomPadding = panelHeight,
+                    origin = origin,
+                    start = choices.start?.point,
+                    destination = choices.destination?.point,
+                    route = success?.route,
+                    // A tap sets the start while the picker asks for one, otherwise the destination while none is set.
+                    onPlaceClick = { point, name ->
+                        // A labelled place has its name, a bare spot is named by its address once that is found.
+                        val fallbackName = resources.getString(R.string.home_selected_location)
+                        if (choosingStart) {
+                            if (name != null) onChooseStart(Place(name, point)) else onChooseStartAt(point, fallbackName)
+                            closeStartPicker()
+                        } else if (choices.destination == null) {
+                            focusManager.clearFocus()
+                            onClearSearch()
+                            if (name != null) {
+                                onChooseDestination(Place(name, point))
+                            } else {
+                                onChooseDestinationAt(point, fallbackName)
+                            }
+                        }
+                    }
+                )
+
+                HomePanel(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        // Leaves the menu button clear when the panel grows tall, such as in landscape.
+                        .padding(top = menuButtonHeight)
+                        .onSizeChanged { panelHeight = with(density) { it.height.toDp() } }
+                ) {
+                    val destination = choices.destination
+                    val originHint = origin?.fallbackReason?.hint()
+                    if (choosingStart) {
+                        StartPickerSection(
+                            query = startQuery,
+                            onQueryChange = {
+                                startQuery = it
+                                onSearchPlaces(SearchTarget.START, it)
+                            },
+                            locationAccess = locationAccess,
+                            suggestions = search.suggestionsFor(SearchTarget.START),
+                            onPickSuggestion = {
+                                focusManager.clearFocus()
+                                pickingStart = true
+                                onPickSuggestion(SearchTarget.START, it)
+                            },
+                            onRetrySearch = onRetrySearch,
+                            savedPlaces = success?.savedPlaces.orEmpty(),
+                            onSavedPlaceClick = { place ->
+                                onChooseStart(Place(place.name, place.point))
+                                closeStartPicker()
+                            },
+                            onUseCurrentLocation = {
+                                onClearStart()
+                                closeStartPicker()
+                            },
+                            onCancel = ::closeStartPicker
+                        )
+                    } else if (destination == null) {
+                        SearchSection(
+                            query = query,
+                            onQueryChange = {
+                                query = it
+                                onSearchPlaces(SearchTarget.DESTINATION, it)
+                            },
+                            locationAccess = locationAccess,
+                            suggestions = search.suggestionsFor(SearchTarget.DESTINATION),
+                            onPickSuggestion = {
+                                focusManager.clearFocus()
+                                onPickSuggestion(SearchTarget.DESTINATION, it)
+                            },
+                            onRetrySearch = onRetrySearch,
+                            savedPlaces = success?.savedPlaces.orEmpty(),
+                            isLoading = uiState is PlanUiState.Loading,
+                            start = choices.start,
+                            originHint = originHint,
+                            onStartClick = { choosingStart = true },
+                            onClearStart = onClearStart,
+                            onSearch = {
+                                if (query.isNotBlank()) {
+                                    focusManager.clearFocus()
+                                    onClearSearch()
+                                    // A typed name has no location.
+                                    onChooseDestination(Place(name = query.trim(), point = null))
+                                }
+                            },
+                            onSavedPlaceClick = { place ->
+                                focusManager.clearFocus()
+                                onClearSearch()
+                                onChooseDestination(Place(place.name, place.point))
+                            }
+                        )
                     } else {
-                        onChooseDestinationAt(point, fallbackName)
+                        RouteOptionsSection(
+                            destination = destination.name,
+                            onClearDestination = onClearDestination,
+                            start = choices.start,
+                            originHint = originHint,
+                            onStartClick = { choosingStart = true },
+                            onClearStart = onClearStart,
+                            estimate = success?.estimate,
+                            routeState = routeState,
+                            onRetryRoute = onRetryRoute,
+                            canFindRoute = destination.point != null,
+                            detour = choices.detour,
+                            onDetourChange = onDetourChange,
+                            selectedOptions = choices.sensoryOptions,
+                            onOptionChange = onSensoryOptionChange,
+                            onFindQuietRoute = onFindQuietRoute
+                        )
                     }
                 }
             }
-        )
-
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                // Measured before the status bar padding, so the height includes the status bar.
-                .onSizeChanged { chipsHeight = with(density) { it.height.toDp() } }
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HomeNavChip(label = stringResource(R.string.friends_title), onClick = onNavigateToFriends)
-            HomeNavChip(label = stringResource(R.string.feed_title), onClick = onNavigateToFeed)
-            HomeNavChip(label = stringResource(R.string.walk_history_title), onClick = onNavigateToHistory)
-            HomeNavChip(label = stringResource(R.string.settings_title), onClick = onNavigateToSettings)
         }
 
-        HomePanel(
+        // After the menu, so it stays on top of it and becomes the menu's close button.
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { panelHeight = with(density) { it.height.toDp() } }
+                .align(Alignment.TopStart)
+                // Measured before the inset padding, so the height includes the status bar.
+                .onSizeChanged { menuButtonHeight = with(density) { it.height.toDp() } }
+                .windowInsetsPadding(menuInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            val destination = choices.destination
-            val originHint = origin?.fallbackReason?.hint()
-            if (choosingStart) {
-                StartPickerSection(
-                    query = startQuery,
-                    onQueryChange = {
-                        startQuery = it
-                        onSearchPlaces(SearchTarget.START, it)
-                    },
-                    locationAccess = locationAccess,
-                    suggestions = search.suggestionsFor(SearchTarget.START),
-                    onPickSuggestion = {
-                        focusManager.clearFocus()
-                        pickingStart = true
-                        onPickSuggestion(SearchTarget.START, it)
-                    },
-                    onRetrySearch = onRetrySearch,
-                    savedPlaces = success?.savedPlaces.orEmpty(),
-                    onSavedPlaceClick = { place ->
-                        onChooseStart(Place(place.name, place.point))
-                        closeStartPicker()
-                    },
-                    onUseCurrentLocation = {
-                        onClearStart()
-                        closeStartPicker()
-                    },
-                    onCancel = ::closeStartPicker
-                )
-            } else if (destination == null) {
-                SearchSection(
-                    query = query,
-                    onQueryChange = {
-                        query = it
-                        onSearchPlaces(SearchTarget.DESTINATION, it)
-                    },
-                    locationAccess = locationAccess,
-                    suggestions = search.suggestionsFor(SearchTarget.DESTINATION),
-                    onPickSuggestion = {
-                        focusManager.clearFocus()
-                        onPickSuggestion(SearchTarget.DESTINATION, it)
-                    },
-                    onRetrySearch = onRetrySearch,
-                    savedPlaces = success?.savedPlaces.orEmpty(),
-                    isLoading = uiState is PlanUiState.Loading,
-                    start = choices.start,
-                    originHint = originHint,
-                    onStartClick = { choosingStart = true },
-                    onClearStart = onClearStart,
-                    onSearch = {
-                        if (query.isNotBlank()) {
-                            focusManager.clearFocus()
-                            onClearSearch()
-                            // A typed name has no location.
-                            onChooseDestination(Place(name = query.trim(), point = null))
-                        }
-                    },
-                    onSavedPlaceClick = { place ->
-                        focusManager.clearFocus()
-                        onClearSearch()
-                        onChooseDestination(Place(place.name, place.point))
-                    }
-                )
-            } else {
-                RouteOptionsSection(
-                    destination = destination.name,
-                    onClearDestination = onClearDestination,
-                    start = choices.start,
-                    originHint = originHint,
-                    onStartClick = { choosingStart = true },
-                    onClearStart = onClearStart,
-                    estimate = success?.estimate,
-                    routeState = routeState,
-                    onRetryRoute = onRetryRoute,
-                    canFindRoute = destination.point != null,
-                    detour = choices.detour,
-                    onDetourChange = onDetourChange,
-                    selectedOptions = choices.sensoryOptions,
-                    onOptionChange = onSensoryOptionChange,
-                    onFindQuietRoute = onFindQuietRoute
-                )
-            }
+            MenuButton(open = menuOpen, onClick = { if (menuOpen) closeMenu() else openMenu() })
         }
     }
 }
@@ -371,14 +431,64 @@ private fun FallbackReason.hint() = when (this) {
     FallbackReason.UNAVAILABLE -> R.string.home_origin_unavailable
 }
 
+// The hamburger, which becomes a cross while the menu is open. It floats over the map, and over the menu
+// once that has opened, so the same button closes it.
 @Composable
-private fun HomeNavChip(label: String, onClick: () -> Unit) {
-    AssistChip(
+private fun MenuButton(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(if (open) R.string.home_menu_close else R.string.home_menu_open)
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.background,
+        shadowElevation = 4.dp
+    ) {
+        IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) {
+            Crossfade(targetState = open, label = "menu icon") { isOpen ->
+                Icon(
+                    painter = painterResource(if (isOpen) R.drawable.ic_close else R.drawable.ic_menu),
+                    contentDescription = null
+                )
+            }
+        }
+    }
+}
+
+// Where the other screens are reached from Home. It slides in over the left of the map, which dims behind it.
+@Composable
+private fun HomeMenu(
+    insets: WindowInsets,
+    onNavigateToFriends: () -> Unit,
+    onNavigateToFeed: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit
+) {
+    ModalDrawerSheet(
+        // Capped before the fraction is taken, so it is no wider than a standard menu on a landscape or
+        // tablet screen. The sheet's own cap can't do this, as it comes after and can't shrink a set width.
+        modifier = Modifier
+            .widthIn(max = DrawerDefaults.MaximumDrawerWidth / MenuWidthFraction)
+            .fillMaxWidth(MenuWidthFraction),
+        windowInsets = insets.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
+    ) {
+        // Room for the menu button, which stays on top of the menu as its close button.
+        Spacer(modifier = Modifier.height(MenuButtonRowHeight))
+        // Scrolls, so every item can be reached in landscape or with large text.
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            HomeMenuItem(label = R.string.friends_title, onClick = onNavigateToFriends)
+            HomeMenuItem(label = R.string.feed_title, onClick = onNavigateToFeed)
+            HomeMenuItem(label = R.string.walk_history_title, onClick = onNavigateToHistory)
+            HomeMenuItem(label = R.string.settings_title, onClick = onNavigateToSettings)
+        }
+    }
+}
+
+@Composable
+private fun HomeMenuItem(@StringRes label: Int, onClick: () -> Unit) {
+    NavigationDrawerItem(
+        label = { Text(stringResource(label)) },
+        selected = false,
         onClick = onClick,
-        label = { Text(label) },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.background
-        )
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
     )
 }
 
@@ -438,7 +548,7 @@ private fun HomeMap(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         cameraPositionState = cameraPositionState,
         contentDescription = stringResource(R.string.map_content_description),
-        // Keeps the Google logo and map buttons clear of the chips, the status bar and the panel.
+        // Keeps the Google logo and map buttons clear of the menu button, the status bar and the panel.
         contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
         mapColorScheme = ComposeMapColorScheme.FOLLOW_SYSTEM,
         onMapLoaded = { mapLoaded = true },
@@ -496,12 +606,12 @@ private fun SearchSection(
     modifier: Modifier = Modifier,
     locationAccess: LocationAccess = LocationAccess.On,
     suggestions: SuggestionsUiState = SuggestionsUiState.Idle,
-    onPickSuggestion: (PlaceSuggestion) -> Unit = {},
-    onRetrySearch: () -> Unit = {},
+    onPickSuggestion: (PlaceSuggestion) -> Unit,
+    onRetrySearch: () -> Unit,
     start: Place? = null,
     @StringRes originHint: Int? = null,
-    onStartClick: () -> Unit = {},
-    onClearStart: () -> Unit = {}
+    onStartClick: () -> Unit,
+    onClearStart: () -> Unit
 ) {
     Column(modifier = modifier) {
         Text(
@@ -698,11 +808,11 @@ private fun RouteOptionsSection(
     modifier: Modifier = Modifier,
     canFindRoute: Boolean = true,
     routeState: RouteCompareUiState = RouteCompareUiState.Empty,
-    onRetryRoute: () -> Unit = {},
+    onRetryRoute: () -> Unit,
     start: Place? = null,
     @StringRes originHint: Int? = null,
-    onStartClick: () -> Unit = {},
-    onClearStart: () -> Unit = {}
+    onStartClick: () -> Unit,
+    onClearStart: () -> Unit
 ) {
     Column(modifier = modifier) {
         StartRow(start = start, originHint = originHint, onClick = onStartClick, onClear = onClearStart)
@@ -827,7 +937,7 @@ private fun RouteOptionsSection(
             Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
             Text(
                 text = stringResource(R.string.home_find_quiet_route),
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -928,11 +1038,31 @@ fun HomeScreenPreview() {
             onChooseStartAt = { _, _ -> },
             onDetourChange = {},
             onSensoryOptionChange = { _, _ -> },
+            onRetryRoute = {},
+            onSearchPlaces = { _, _ -> },
+            onPickSuggestion = { _, _ -> },
+            onRetrySearch = {},
+            onClearSearch = {},
             onFindQuietRoute = {},
             onNavigateToHistory = {},
             onNavigateToSettings = {},
             onNavigateToFriends = {},
             onNavigateToFeed = {}
+        )
+    }
+}
+
+@Preview(name = "Menu - Light", showBackground = true)
+@Preview(name = "Menu - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun HomeMenuPreview() {
+    HushPathTheme {
+        HomeMenu(
+            insets = WindowInsets(0, 0, 0, 0),
+            onNavigateToFriends = {},
+            onNavigateToFeed = {},
+            onNavigateToHistory = {},
+            onNavigateToSettings = {}
         )
     }
 }
@@ -949,7 +1079,11 @@ private fun SearchSectionPreview() {
                 savedPlaces = SampleSavedPlaces,
                 isLoading = false,
                 onSearch = {},
-                onSavedPlaceClick = {}
+                onSavedPlaceClick = {},
+                onPickSuggestion = {},
+                onRetrySearch = {},
+                onStartClick = {},
+                onClearStart = {}
             )
         }
     }
@@ -974,7 +1108,10 @@ private fun RouteOptionsSectionPreview() {
                 onOptionChange = { option, checked ->
                     selectedOptions = if (checked) selectedOptions + option else selectedOptions - option
                 },
-                onFindQuietRoute = {}
+                onFindQuietRoute = {},
+                onRetryRoute = {},
+                onStartClick = {},
+                onClearStart = {}
             )
         }
     }

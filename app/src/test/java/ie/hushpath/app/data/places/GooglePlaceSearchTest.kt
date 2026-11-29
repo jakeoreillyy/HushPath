@@ -1,7 +1,7 @@
 package ie.hushpath.app.data.places
 
-import ie.hushpath.app.ui.plan.Place
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RoutePoint
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData

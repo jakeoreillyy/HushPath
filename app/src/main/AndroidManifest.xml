@@ -7,6 +7,14 @@
          permission dialog when the coarse permission is declared with it, and then let the user pick approximate. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Keeps measuring a walk while the phone is locked: a foreground service of the location type. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Lets the walk notification show on Android 13 and later, and the step sensor count steps. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Counting steps is optional: without the sensor steps are estimated from the distance. -->
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -36,6 +44,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Measures a walk in progress. Not exported: only the app starts and stops it. Swiping the app
+             away leaves no screen to end the walk, so tracking stops with the task. -->
+        <service
+            android:name=".data.location.WalkTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:stopWithTask="true" />
 
         <!-- Lets AppCompat remember the chosen language on Android 12 and below -->
         <service

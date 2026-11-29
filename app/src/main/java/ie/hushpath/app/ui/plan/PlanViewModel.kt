@@ -1,11 +1,15 @@
 package ie.hushpath.app.ui.plan
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ie.hushpath.app.R
+import ie.hushpath.app.core.DEFAULT_DETOUR
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RouteComparison
+import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.RouteType
+import ie.hushpath.app.core.SavedPlace
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.PlaceSearch
@@ -40,13 +44,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class SensoryOption(@param:StringRes val label: Int) {
-    AVOID_STEPS(R.string.sensory_avoid_steps),
-    LIT_STREETS(R.string.sensory_lit_streets),
-    PREFER_PARKS(R.string.sensory_prefer_parks),
-    AVOID_BUSY(R.string.sensory_avoid_busy)
-}
-
 data class RouteEstimate(
     val minutes: Int,
     val distanceKm: Float,
@@ -54,8 +51,6 @@ data class RouteEstimate(
     /** The quiet route is the shortest one, so there is no "longer than shortest" to tell. */
     val isSameRoute: Boolean = false
 )
-
-const val DEFAULT_DETOUR = 1.5f
 
 val SampleEstimate = RouteEstimate(minutes = 14, distanceKm = 1.1f, extraMinutes = 3)
 
@@ -148,10 +143,12 @@ private data class RouteRequest(
     val destination: Place?,
     val detour: Float,
     val sensoryOptions: Set<SensoryOption>,
-    val attempt: Int
+    val attempt: Int,
+    // Where a walk in progress went off its route, which beats where the trip was planned from.
+    val walkOrigin: RoutePoint? = null
 ) {
-    /** Where to route from: the chosen start, otherwise the user's location. Null if that isn't known. */
-    val from: RoutePoint? get() = if (start != null) start.point else deviceOrigin
+    /** Where to route from: where the walk is, else the chosen start, else the user's location. Null if unknown. */
+    val from: RoutePoint? get() = walkOrigin ?: if (start != null) start.point else deviceOrigin
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -217,6 +214,10 @@ class PlanViewModel(
     // Bumped by retryCompare so the same request runs again.
     private val attempt = MutableStateFlow(0)
 
+    // Set while a walk is rerouted from where it left its route. Not part of the trip choices: it is dropped
+    // when the walk ends or the trip changes, so the planned start is never lost.
+    private val walkOrigin = MutableStateFlow<RoutePoint?>(null)
+
     val choices: StateFlow<TripChoices> = savedStateHandle.getStateFlow(CHOICES_KEY, TripChoices())
 
     // Kept here rather than in the home screen, so it outlives navigation and route requests can use it.
@@ -245,14 +246,15 @@ class PlanViewModel(
     init {
         viewModelScope.launch {
             var lastTrip: Pair<Place?, Place?>? = null
-            combine(choices, routeOrigin, attempt) { choices, origin, attempt ->
+            combine(choices, routeOrigin, attempt, walkOrigin) { choices, origin, attempt, walkOrigin ->
                 RouteRequest(
                     start = choices.start,
                     deviceOrigin = if (choices.start == null) origin else null,
                     destination = choices.destination,
                     detour = choices.detour,
                     sensoryOptions = choices.sensoryOptions,
-                    attempt = attempt
+                    attempt = attempt,
+                    walkOrigin = walkOrigin
                 )
             }
                 .distinctUntilChanged()
@@ -424,7 +426,22 @@ class PlanViewModel(
     private fun choose(target: SearchTarget, change: (TripChoices) -> TripChoices) {
         if (pick?.first == target) clearSearch()
         taps.remove(target)?.cancel()
+        walkOrigin.value = null
         updateChoices(change)
+    }
+
+    /**
+     * Forgets the trip and anything still being looked up for it, so the next person to use the app doesn't
+     * inherit it. Where the user is isn't part of the trip: it belongs to the device, not the account.
+     */
+    fun clearTrip() {
+        clearSearch()
+        // Map taps still being named, which would otherwise choose a place after this.
+        taps.values.forEach { it.cancel() }
+        taps.clear()
+        walkOrigin.value = null
+        // The route request under way is dropped with the choices it was for, and the shown route with it.
+        savedStateHandle[CHOICES_KEY] = TripChoices()
     }
 
     fun setDetour(detour: Float) = updateChoices { it.copy(detour = detour) }
@@ -432,6 +449,18 @@ class PlanViewModel(
     fun setSensoryOption(option: SensoryOption, selected: Boolean) = updateChoices {
         val options = if (selected) it.sensoryOptions + option else it.sensoryOptions - option
         it.copy(sensoryOptions = options)
+    }
+
+    /** Finds a new route to the same destination from [point], for a walk that has left its route. */
+    fun rerouteFrom(point: RoutePoint) {
+        walkOrigin.value = point
+        // A new route is wanted even if the walker is back where the last request was made from.
+        attempt.update { it + 1 }
+    }
+
+    /** Goes back to routing from the planned start, once the walk the reroutes were for has ended. */
+    fun endReroutes() {
+        walkOrigin.value = null
     }
 
     /** Asks for the same route again, after a failure. */

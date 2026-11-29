@@ -6,13 +6,19 @@ import ie.hushpath.backend.routes.friendRoutes
 import ie.hushpath.backend.routes.userRoutes
 import ie.hushpath.backend.routes.walkRoutes
 import ie.hushpath.backend.security.JwtConfig
+import ie.hushpath.backend.models.ApiResponse
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.auth.jwt.*
 import io.ktor.server.cio.*
 import io.ktor.server.engine.*
+import io.ktor.server.http.content.HttpStatusCodeContent
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.plugins.statuspages.*
+import io.ktor.server.response.*
 import io.ktor.server.routing.*
 
 fun main() {
@@ -27,10 +33,34 @@ fun Application.module() {
         json()
     }
 
+    // Every failure leaves as the usual ApiResponse with a stable code, never a default error page.
+    install(StatusPages) {
+        exception<BadRequestException> { call, _ ->
+            call.respond(HttpStatusCode.BadRequest, ApiResponse<Unit>(false, error = "Invalid request", code = "INVALID_REQUEST"))
+        }
+        exception<Throwable> { call, cause ->
+            call.application.environment.log.error("Unhandled error on ${call.request.local.method.value} ${call.request.local.uri}", cause)
+            call.respond(HttpStatusCode.InternalServerError, ApiResponse<Unit>(false, error = "Something went wrong", code = "INTERNAL_ERROR"))
+        }
+        // Fills in Ktor's own empty 404/405 (no such route or method); a route's own 404 keeps its ApiResponse.
+        // ROUTE_NOT_FOUND, since the app already reads NOT_FOUND as "no such user".
+        status(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed) { status ->
+            if (content is HttpStatusCodeContent) {
+                val code = if (status == HttpStatusCode.NotFound) "ROUTE_NOT_FOUND" else "METHOD_NOT_ALLOWED"
+                call.respond(status, ApiResponse<Unit>(false, error = status.description, code = code))
+            }
+        }
+    }
+
     install(Authentication) {
         jwt("auth-jwt") {
             realm = JwtConfig.realm
             verifier(JwtConfig.verifier)
+            challenge { scheme, realm ->
+                // A 401 must say how to authenticate, as Ktor's default challenge did.
+                call.response.header(HttpHeaders.WWWAuthenticate, "$scheme realm=\"$realm\"")
+                call.respond(HttpStatusCode.Unauthorized, ApiResponse<Unit>(false, error = "Unauthorized", code = "UNAUTHORIZED"))
+            }
             validate { credential ->
                 if (credential.payload.getClaim("userId").asString() != null) {
                     JWTPrincipal(credential.payload)

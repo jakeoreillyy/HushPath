@@ -89,4 +89,18 @@ class WalkRoutesTest {
 
         assertEquals(0L, dbQuery { WalksTable.selectAll().count() })
     }
+
+    @Test
+    fun feedListsNewestWalksFirstWithTheWalkersName() = testApplication {
+        application { module() }
+        val client = jsonClient()
+        val token = client.registerToken()
+        // Shared back to back, so some may have the same timestamp; the newest still comes first.
+        listOf("First", "Second", "Third").forEach { client.share(token, validWalk.copy(destination = it)) }
+
+        val feed = client.get("/walks/feed") { bearerAuth(token) }.body<ApiResponse<List<SharedWalkDto>>>().data!!
+
+        assertEquals(listOf("Third", "Second", "First"), feed.map { it.destination })
+        assertEquals(setOf("alice"), feed.map { it.senderName }.toSet())
+    }
 }

@@ -16,29 +16,37 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
 import ie.hushpath.app.ui.theme.HushPathTheme
+import java.text.NumberFormat
 
 // Day name and route title are resolved in the composable so they follow the app language.
 data class WalkItem(
     @StringRes val dayLabelRes: Int,
     val startLocation: String,
     val destination: String,
-    val score: Int?
+    val score: Int?,
+    val distanceKm: Float,
+    val minutes: Int,
+    /** Null for walks saved before steps were recorded. */
+    val steps: Int?
 )
+
+data class WalkStats(val walks: Int, val distanceKm: Float, val minutes: Int, val steps: Long)
 
 sealed interface HistoryUiState {
     data object Empty : HistoryUiState
     data class Success(
+        val stats: WalkStats,
         val weeklyScores: List<Pair<Int, Int>>,
         val walks: List<WalkItem>
     ) : HistoryUiState
 }
 
 private val SampleHistory = HistoryUiState.Success(
+    stats = WalkStats(walks = 3, distanceKm = 4.2f, minutes = 55, steps = 4000),
     weeklyScores = listOf(
         Pair(R.string.day_mon, 80),
         Pair(R.string.day_tue, 65),
@@ -49,9 +57,9 @@ private val SampleHistory = HistoryUiState.Success(
         Pair(R.string.day_sun, 70)
     ),
     walks = listOf(
-        WalkItem(R.string.day_mon, "Home", "Work", 84),
-        WalkItem(R.string.day_sat, "Park", "Park", 91),
-        WalkItem(R.string.day_wed, "College", "Library", 78)
+        WalkItem(R.string.day_mon, "Home", "Work", 84, 1.4f, 18, 1900),
+        WalkItem(R.string.day_sat, "Park", "Park", 91, 1.6f, 21, 2100),
+        WalkItem(R.string.day_wed, "College", "Library", 78, 1.2f, 16, null)
     )
 )
 
@@ -78,7 +86,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
         ) {
             Text(
                 text = stringResource(R.string.walk_history_title),
-                fontSize = 28.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -94,7 +102,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                 ) {
                     Text(
                         text = stringResource(R.string.no_walks_yet),
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Medium
                     )
@@ -106,6 +114,8 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                         .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    item { StatsCard(state.stats) }
+
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -115,7 +125,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.this_week_label),
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -170,7 +180,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.recent_walks_label),
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -192,14 +202,26 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                 Column {
                                     Text(
                                         text = stringResource(walk.dayLabelRes),
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = stringResource(R.string.walk_route_format, walk.startLocation, walk.destination),
-                                        fontSize = 15.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = walk.steps?.let {
+                                            stringResource(
+                                                R.string.walk_item_details_steps,
+                                                walk.distanceKm,
+                                                walk.minutes,
+                                                NumberFormat.getIntegerInstance().format(it)
+                                            )
+                                        } ?: stringResource(R.string.feed_distance_duration, walk.distanceKm, walk.minutes),
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -211,7 +233,7 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                                     Text(
                                         text = stringResource(R.string.score_format, walk.score),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -222,6 +244,60 @@ fun HistoryContent(state: HistoryUiState = SampleHistory) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StatsCard(stats: WalkStats) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.stats_title),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatValue(R.string.stats_walks_label, "${stats.walks}", Modifier.weight(1f))
+                StatValue(
+                    R.string.stats_distance_label,
+                    stringResource(R.string.route_compare_distance, stats.distanceKm),
+                    Modifier.weight(1f)
+                )
+                StatValue(
+                    R.string.stats_time_label,
+                    stringResource(R.string.home_estimate, stats.minutes),
+                    Modifier.weight(1f)
+                )
+                StatValue(
+                    R.string.steps_card_label,
+                    NumberFormat.getIntegerInstance().format(stats.steps),
+                    Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatValue(@StringRes label: Int, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(label),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 

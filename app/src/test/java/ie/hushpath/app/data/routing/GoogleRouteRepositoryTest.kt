@@ -1,6 +1,6 @@
 package ie.hushpath.app.data.routing
 
-import ie.hushpath.app.ui.plan.RoutePoint
+import ie.hushpath.app.core.RoutePoint
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders

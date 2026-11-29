@@ -11,35 +11,52 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
-import ie.hushpath.app.data.api.ClientAuthRequest
-import ie.hushpath.app.data.api.HushPathApiClient
-import ie.hushpath.app.data.api.errorMessageRes
 import ie.hushpath.app.ui.theme.HushPathTheme
-import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
     onNavigateToCreateAccount: () -> Unit,
     onContinueAsGuest: () -> Unit,
-    onLogin: () -> Unit
+    onLogin: () -> Unit,
+    viewModel: LoginViewModel = viewModel()
 ) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var showPassword by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
-    val fillFieldsError = stringResource(R.string.error_fill_all_fields)
-    val unreachableError = stringResource(R.string.error_server_unreachable)
+    // Signing in runs in the ViewModel, so it survives rotation. The screen only reacts to the result.
+    LaunchedEffect(state.signedIn) { if (state.signedIn) onLogin() }
+
+    LoginContent(
+        state = state,
+        onEmailChange = viewModel::onEmailChange,
+        onPasswordChange = viewModel::onPasswordChange,
+        onToggleShowPassword = viewModel::toggleShowPassword,
+        onLogin = viewModel::login,
+        onContinueAsGuest = {
+            viewModel.continueAsGuest()
+            onContinueAsGuest()
+        },
+        onNavigateToCreateAccount = onNavigateToCreateAccount
+    )
+}
+
+@Composable
+internal fun LoginContent(
+    state: LoginUiState,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onToggleShowPassword: () -> Unit,
+    onLogin: () -> Unit,
+    onContinueAsGuest: () -> Unit,
+    onNavigateToCreateAccount: () -> Unit
+) {
+    val errorText = state.error?.let { authErrorText(it) }
 
     // safeDrawingPadding keeps content above the keyboard; the Column scrolls when it doesn't fit.
     Box(
@@ -59,28 +76,22 @@ fun LoginScreen(
             AuthHeader(spaceBelow = 36.dp)
 
             AuthTextField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    errorMessage = null
-                },
+                value = state.email,
+                onValueChange = onEmailChange,
                 label = stringResource(R.string.email_label)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             PasswordField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    errorMessage = null
-                },
+                value = state.password,
+                onValueChange = onPasswordChange,
                 label = stringResource(R.string.password_label),
-                showPassword = showPassword,
-                onToggleShowPassword = { showPassword = !showPassword }
+                showPassword = state.showPassword,
+                onToggleShowPassword = onToggleShowPassword
             )
 
-            if (errorMessage != null) {
+            if (errorText != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -88,10 +99,10 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = errorMessage.orEmpty(),
+                        text = errorText,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(12.dp),
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -101,32 +112,14 @@ fun LoginScreen(
 
             // Login Button
             Button(
-                onClick = {
-                    if (email.isBlank() || password.isBlank()) {
-                        errorMessage = fillFieldsError
-                        return@Button
-                    }
-                    isLoading = true
-                    errorMessage = null
-                    scope.launch {
-                        val response = HushPathApiClient.instance.login(ClientAuthRequest(email.trim(), password))
-                        isLoading = false
-                        if (response.success && response.data != null) {
-                            onLogin()
-                        } else {
-                            errorMessage = errorMessageRes(response.code)?.let { resources.getString(it) }
-                                ?: response.error
-                                ?: unreachableError
-                        }
-                    }
-                },
-                enabled = !isLoading,
+                onClick = onLogin,
+                enabled = !state.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                if (isLoading) {
+                if (state.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -135,7 +128,7 @@ fun LoginScreen(
                 } else {
                     Text(
                         text = stringResource(R.string.login),
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -144,10 +137,7 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedButton(
-                onClick = {
-                    HushPathApiClient.instance.continueAsGuest()
-                    onContinueAsGuest()
-                },
+                onClick = onContinueAsGuest,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -156,7 +146,8 @@ fun LoginScreen(
             ) {
                 Text(
                     text = stringResource(R.string.continue_as_guest),
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -171,14 +162,14 @@ fun LoginScreen(
                 Text(
                     text = stringResource(R.string.dont_have_account),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 TextButton(onClick = onNavigateToCreateAccount) {
                     Text(
                         text = stringResource(R.string.create_account),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -191,6 +182,14 @@ fun LoginScreen(
 @Composable
 fun LoginScreenPreview() {
     HushPathTheme {
-        LoginScreen(onNavigateToCreateAccount = {}, onContinueAsGuest = {}, onLogin = {})
+        LoginContent(
+            state = LoginUiState(),
+            onEmailChange = {},
+            onPasswordChange = {},
+            onToggleShowPassword = {},
+            onLogin = {},
+            onContinueAsGuest = {},
+            onNavigateToCreateAccount = {}
+        )
     }
 }

@@ -6,10 +6,10 @@ import ie.hushpath.backend.db.UsersTable
 import ie.hushpath.backend.models.*
 import io.ktor.http.*
 import io.ktor.server.auth.*
-import io.ktor.server.auth.jwt.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.lowerCase
@@ -73,24 +73,25 @@ fun Route.friendRoutes() {
         route("/friends") {
 
             get {
-                val principal = call.principal<JWTPrincipal>()
-                val userId = principal?.payload?.getClaim("userId")?.asString()
-                if (userId == null) {
-                    call.respond(HttpStatusCode.Unauthorized, ApiResponse<List<FriendDto>>(false, error = "Unauthorized"))
-                    return@get
-                }
-
+                val userId = call.userId
                 val friendsList = dbQuery {
                     val rows = FriendsTable.selectAll().where {
                         (FriendsTable.userId eq userId) or (FriendsTable.friendId eq userId)
                     }.toList()
 
+                    fun otherUserId(row: ResultRow) =
+                        if (row[FriendsTable.userId] == userId) row[FriendsTable.friendId] else row[FriendsTable.userId]
+
+                    // One query for all the other users, instead of one per row.
+                    val usersById = UsersTable.selectAll()
+                        .where { UsersTable.id inList rows.map(::otherUserId).distinct() }
+                        .associateBy { it[UsersTable.id] }
+
                     rows.mapNotNull { row ->
                         val outgoing = row[FriendsTable.userId] == userId
-                        val otherUserId = if (outgoing) row[FriendsTable.friendId] else row[FriendsTable.userId]
                         val status = row[FriendsTable.status]
 
-                        val userRow = UsersTable.selectAll().where { UsersTable.id eq otherUserId }.singleOrNull()
+                        val userRow = usersById[otherUserId(row)]
                         if (userRow != null) {
                             FriendDto(
                                 id = userRow[UsersTable.id],
@@ -109,12 +110,11 @@ fun Route.friendRoutes() {
             }
 
             post("/request") {
-                val principal = call.principal<JWTPrincipal>()
-                val userId = principal?.payload?.getClaim("userId")?.asString()
+                val userId = call.userId
                 val request = runCatching { call.receive<FriendRequestDto>() }.getOrNull()
 
-                if (userId == null || request == null || request.targetEmailOrUsername.isBlank()) {
-                    call.respond(HttpStatusCode.BadRequest, ApiResponse<Unit>(false, error = "Invalid request"))
+                if (request == null || request.targetEmailOrUsername.isBlank()) {
+                    call.respond(HttpStatusCode.BadRequest, ApiResponse<Unit>(false, error = "Invalid request", code = "INVALID_REQUEST"))
                     return@post
                 }
 
@@ -127,12 +127,11 @@ fun Route.friendRoutes() {
             }
 
             post("/accept") {
-                val principal = call.principal<JWTPrincipal>()
-                val userId = principal?.payload?.getClaim("userId")?.asString()
+                val userId = call.userId
                 val request = runCatching { call.receive<AcceptFriendDto>() }.getOrNull()
 
-                if (userId == null || request == null) {
-                    call.respond(HttpStatusCode.BadRequest, ApiResponse<Unit>(false, error = "Invalid request"))
+                if (request == null) {
+                    call.respond(HttpStatusCode.BadRequest, ApiResponse<Unit>(false, error = "Invalid request", code = "INVALID_REQUEST"))
                     return@post
                 }
 

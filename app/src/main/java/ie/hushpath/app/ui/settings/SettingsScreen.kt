@@ -18,19 +18,46 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
+import ie.hushpath.app.core.SavedPlace
 import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
 fun SettingsScreen(
-    onSignIn: () -> Unit = {},
-    onLogOut: () -> Unit = {},
+    onSignIn: () -> Unit,
+    onLogOut: () -> Unit,
     viewModel: SettingsViewModel = viewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    SettingsContent(
+        uiState = uiState,
+        onSignIn = onSignIn,
+        onLogOut = {
+            viewModel.logout()
+            onLogOut()
+        },
+        onToggleAvoidSteps = viewModel::toggleAvoidSteps,
+        onTogglePreferLitStreets = viewModel::togglePreferLitStreets,
+        onTogglePreferParks = viewModel::togglePreferParks,
+        onThemeChange = viewModel::setThemeOption,
+        onLanguageChange = viewModel::setLanguage
+    )
+}
+
+@Composable
+internal fun SettingsContent(
+    uiState: SettingsUiState,
+    onSignIn: () -> Unit,
+    onLogOut: () -> Unit,
+    onToggleAvoidSteps: (Boolean) -> Unit,
+    onTogglePreferLitStreets: (Boolean) -> Unit,
+    onTogglePreferParks: (Boolean) -> Unit,
+    onThemeChange: (ThemeOption) -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit
+) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -58,7 +85,7 @@ fun SettingsScreen(
                     item {
                         Text(
                             text = stringResource(R.string.settings_title),
-                            fontSize = 28.sp,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -74,7 +101,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.account_section),
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -86,13 +113,12 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = state.userEmail ?: stringResource(R.string.guest_user),
-                                        fontSize = 15.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     val signedIn = state.userEmail != null
                                     TextButton(onClick = {
                                         if (signedIn) {
-                                            viewModel.logout()
                                             onLogOut()
                                         } else {
                                             onSignIn()
@@ -119,7 +145,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.sensory_profile_section),
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -128,17 +154,17 @@ fun SettingsScreen(
                                 SettingsSwitchRow(
                                     label = stringResource(R.string.avoid_steps),
                                     checked = state.avoidSteps,
-                                    onCheckedChange = { viewModel.toggleAvoidSteps(it) }
+                                    onCheckedChange = onToggleAvoidSteps
                                 )
                                 SettingsSwitchRow(
                                     label = stringResource(R.string.prefer_lit_streets),
                                     checked = state.preferLitStreets,
-                                    onCheckedChange = { viewModel.togglePreferLitStreets(it) }
+                                    onCheckedChange = onTogglePreferLitStreets
                                 )
                                 SettingsSwitchRow(
                                     label = stringResource(R.string.prefer_parks),
                                     checked = state.preferParks,
-                                    onCheckedChange = { viewModel.togglePreferParks(it) }
+                                    onCheckedChange = onTogglePreferParks
                                 )
                             }
                         }
@@ -154,7 +180,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.appearance_language_section),
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -163,7 +189,7 @@ fun SettingsScreen(
                                 // Dark Theme Selection
                                 Text(
                                     text = stringResource(R.string.dark_theme_option),
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -178,13 +204,13 @@ fun SettingsScreen(
                                                 .selectable(
                                                     selected = option == state.darkThemeOption,
                                                     role = Role.RadioButton,
-                                                    onClick = { viewModel.setThemeOption(option) }
+                                                    onClick = { onThemeChange(option) }
                                                 ),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             RadioButton(selected = option == state.darkThemeOption, onClick = null)
                                             Spacer(modifier = Modifier.width(12.dp))
-                                            Text(stringResource(option.labelRes()), fontSize = 14.sp)
+                                            Text(stringResource(option.labelRes()), style = MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                 }
@@ -194,7 +220,7 @@ fun SettingsScreen(
                                 // Language Selection with Flags
                                 Text(
                                     text = stringResource(R.string.language_option),
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -211,13 +237,13 @@ fun SettingsScreen(
                                                 .selectable(
                                                     selected = option == selected,
                                                     role = Role.RadioButton,
-                                                    onClick = { if (option != selected) viewModel.setLanguage(option) }
+                                                    onClick = { if (option != selected) onLanguageChange(option) }
                                                 ),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             RadioButton(selected = option == selected, onClick = null)
                                             Spacer(modifier = Modifier.width(12.dp))
-                                            Text("${option.flag}  " + stringResource(option.labelRes()), fontSize = 14.sp)
+                                            Text("${option.flag}  " + stringResource(option.labelRes()), style = MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                 }
@@ -243,7 +269,7 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.saved_places_section),
-                                        fontSize = 16.sp,
+                                        style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -333,6 +359,8 @@ fun SettingsScreen(
                             )
                         }
                     }
+                        }
+                    }
 
                     // Extra bottom spacing to ensure the final item scrolls fully into view clear of insets/navigation bars.
                     item {
@@ -362,7 +390,7 @@ private fun SettingsSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(
             checked = checked,
             onCheckedChange = null,
@@ -461,6 +489,22 @@ private fun AddSavedPlaceDialog(
 @Composable
 fun SettingsScreenPreview() {
     HushPathTheme {
-        SettingsScreen()
+        SettingsContent(
+            uiState = SettingsUiState.Success(
+                avoidSteps = true,
+                preferLitStreets = false,
+                preferParks = true,
+                darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
+                savedPlaces = SavedPlace.entries,
+                userEmail = "walker@example.com"
+            ),
+            onSignIn = {},
+            onLogOut = {},
+            onToggleAvoidSteps = {},
+            onTogglePreferLitStreets = {},
+            onTogglePreferParks = {},
+            onThemeChange = {},
+            onLanguageChange = {}
+        )
     }
 }

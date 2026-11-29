@@ -59,6 +59,8 @@
     <string name="home_selected_location">Suíomh roghnaithe</string>
     <string name="home_pick_a_place">Roghnaigh áit shábháilte chun bealach a aimsiú.</string>
     <string name="home_find_quiet_route">Aimsigh bealach ciúin</string>
+    <string name="home_menu_open">Oscail an roghchlár</string>
+    <string name="home_menu_close">Dún an roghchlár</string>
 
     <string name="walk_history_title">Stair na siúlóidí</string>
     <string name="no_walks_yet">Gan siúlóidí fós</string>
@@ -94,7 +96,12 @@
     <string name="theme_light">Geal</string>
     <string name="theme_dark">Dorcha</string>
     <string name="walk_next_instruction">🧭 An chéad treoir eile</string>
-    <string name="turn_instruction_left">Cas ar chlé go %1$s, i gceann %2$d m</string>
+    <string name="turn_instruction_left">Cas ar chlé i gceann %1$d m</string>
+    <string name="turn_instruction_right">Cas ar dheis i gceann %1$d m</string>
+    <string name="turn_instruction_straight">Lean ar aghaidh ar feadh %1$d m</string>
+    <string name="turn_instruction_u_turn">Cas timpeall i gceann %1$d m</string>
+    <string name="turn_instruction_arrive">Sroichfidh tú do cheann scríbe i gceann %1$d m</string>
+    <string name="turn_instruction_follow_map">Lean an bealach ar an léarscáil</string>
     <string name="turn_instruction_rerouting">Ag athríomh an bhealaigh…</string>
     <string name="steps_card_label">Céimeanna</string>
     <string name="time_left_card_label">Am fágtha</string>
@@ -104,7 +111,6 @@
     <string name="confirm_stop_message">An bhfuil tú cinnte gur mian leat an tsiúlóid seo a stopadh?</string>
     <string name="confirm_stop_yes">Críochnaigh an tsiúlóid</string>
     <string name="confirm_stop_no">Cealaigh</string>
-    <string name="weather_rain_at">Baisteach %1$s</string>
     <string name="start_walk_button">Tosaigh an tsiúlóid</string>
     <string name="route_compare_title">Comparáid bealaigh</string>
     <string name="route_compare_destination">Ceann scríbe: %1$s</string>
@@ -186,4 +192,12 @@
     <string name="feed_walked_to">Siúlóid chuig %1$s</string>
     <string name="feed_preferences">Roghanna: %1$s</string>
     <string name="feed_distance_duration">%1$.1f km · %2$d nóim</string>
+    <string name="walk_notification_channel">Siúlóid ar siúl</string>
+    <string name="walk_notification_title">Siúlóid HushPath ar siúl</string>
+    <string name="walk_notification_text">Ag tomhas do achair agus do chéimeanna</string>
+    <string name="stats_title">Do shiúlóidí</string>
+    <string name="stats_walks_label">Siúlóidí</string>
+    <string name="stats_distance_label">Achar</string>
+    <string name="stats_time_label">Am</string>
+    <string name="walk_item_details_steps">%1$.1f km · %2$d nóim · %3$s céim</string>
 </resources>

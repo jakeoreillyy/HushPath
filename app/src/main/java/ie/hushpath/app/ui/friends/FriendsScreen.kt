@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
@@ -28,8 +27,8 @@ import ie.hushpath.app.ui.theme.HushPathTheme
 
 @Composable
 fun FriendsScreen(
-    viewModel: FriendsViewModel = viewModel(),
-    onNavigateToLogin: () -> Unit = {}
+    onNavigateToLogin: () -> Unit,
+    viewModel: FriendsViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -49,11 +48,11 @@ fun FriendsScreen(
 fun FriendsContent(
     state: FriendsUiState = SampleFriendsState,
     message: FriendsMessage? = null,
-    onMessageShown: () -> Unit = {},
-    onSendRequest: (String) -> Unit = {},
-    onAcceptRequest: (String) -> Unit = {},
-    onRetry: () -> Unit = {},
-    onNavigateToLogin: () -> Unit = {}
+    onMessageShown: () -> Unit,
+    onSendRequest: (String) -> Unit,
+    onAcceptRequest: (String) -> Unit,
+    onRetry: () -> Unit,
+    onNavigateToLogin: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
 
@@ -86,7 +85,7 @@ fun FriendsContent(
             ) {
                 Text(
                     text = stringResource(R.string.friends_title),
-                    fontSize = 28.sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -122,7 +121,7 @@ fun FriendsContent(
                         ) {
                             Text(
                                 text = stringResource(R.string.no_friends_yet),
-                                fontSize = 18.sp,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -148,7 +147,7 @@ fun FriendsContent(
                             item {
                                 Text(
                                     text = stringResource(R.string.pending_requests_label),
-                                    fontSize = 18.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -165,7 +164,7 @@ fun FriendsContent(
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = stringResource(R.string.my_friends_label),
-                                fontSize = 18.sp,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -175,7 +174,7 @@ fun FriendsContent(
                             item {
                                 Text(
                                     text = stringResource(R.string.no_friends_yet),
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -253,16 +252,16 @@ private fun PendingRequestCard(friend: ClientFriendDto, onAccept: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(text = friend.username, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = friend.username, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
                 // Shown on incoming requests so the user can check who is asking.
                 if (!friend.outgoing) {
-                    Text(text = friend.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(text = friend.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
             if (friend.outgoing) {
                 Text(
                     text = stringResource(R.string.requested_label),
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             } else {
@@ -297,8 +296,8 @@ private fun FriendCard(friend: ClientFriendDto) {
                 )
             }
             Column {
-                Text(text = friend.username, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(text = friend.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = friend.username, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+                Text(text = friend.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -317,7 +316,7 @@ private fun GuestGuardCard(@StringRes messageRes: Int, onNavigateToLogin: () -> 
         ) {
             Text(
                 text = stringResource(messageRes),
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -333,7 +332,13 @@ private fun GuestGuardCard(@StringRes messageRes: Int, onNavigateToLogin: () -> 
 @Composable
 fun FriendsScreenPreview() {
     HushPathTheme {
-        FriendsContent()
+        FriendsContent(
+            onMessageShown = {},
+            onSendRequest = {},
+            onAcceptRequest = {},
+            onRetry = {},
+            onNavigateToLogin = {}
+        )
     }
 }
 
@@ -341,6 +346,13 @@ fun FriendsScreenPreview() {
 @Composable
 fun FriendsScreenGuestPreview() {
     HushPathTheme {
-        FriendsContent(state = FriendsUiState.Guest)
+        FriendsContent(
+            state = FriendsUiState.Guest,
+            onMessageShown = {},
+            onSendRequest = {},
+            onAcceptRequest = {},
+            onRetry = {},
+            onNavigateToLogin = {}
+        )
     }
 }

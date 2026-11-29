@@ -203,7 +203,9 @@ class FriendRoutesTest {
         client.sendRequest(alice.token, "bob")
 
         // Alice sent the request, so she can't accept it herself.
-        assertEquals(HttpStatusCode.NotFound, client.accept(alice.token, bob.user.id).status)
+        val selfAccept = client.accept(alice.token, bob.user.id)
+        assertEquals(HttpStatusCode.NotFound, selfAccept.status)
+        assertEquals("PENDING_NOT_FOUND", selfAccept.body<ApiResponse<Unit>>().code)
         assertEquals(HttpStatusCode.OK, client.accept(bob.token, alice.user.id).status)
     }
 }
