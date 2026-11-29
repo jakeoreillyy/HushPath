@@ -6,7 +6,6 @@ import ie.hushpath.app.data.appCertSha1
 import ie.hushpath.app.data.hasMapsKey
 import ie.hushpath.app.ui.plan.Place
 import ie.hushpath.app.ui.plan.RoutePoint
-import ie.hushpath.app.ui.plan.SavedPlace
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
@@ -158,13 +157,13 @@ private val sharedSearchLock = Any()
  * Google Places search when the app has a Maps key, otherwise a search of the saved places. One for the
  * whole app, so its HTTP client (never closed) is made once rather than per activity.
  */
-fun sharedPlaceSearch(context: Context): PlaceSearch = synchronized(sharedSearchLock) {
+fun sharedPlaceSearch(context: Context, savedPlacesProvider: () -> List<Place> = { emptyList() }): PlaceSearch = synchronized(sharedSearchLock) {
     sharedSearch ?: run {
         val app = context.applicationContext
         if (hasMapsKey) {
             GooglePlaceSearch(BuildConfig.MAPS_API_KEY, app.packageName, appCertSha1(app))
         } else {
-            MockPlaceSearch(SavedPlace.entries.map { Place(app.getString(it.label), it.point) })
+            MockPlaceSearch(savedPlacesProvider)
         }
     }.also { sharedSearch = it }
 }

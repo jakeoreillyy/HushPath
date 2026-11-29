@@ -101,6 +101,7 @@ class HushPathApiClient(
         authToken = null
         currentUser = null
         isGuest = true
+        ie.hushpath.app.data.session.SessionStore.clear()
     }
 
     private val client = HttpClient(engine) {
@@ -161,6 +162,7 @@ class HushPathApiClient(
             this.authToken = response.data.token
             this.currentUser = response.data.user
             this.isGuest = false
+            ie.hushpath.app.data.session.SessionStore.setUserId(response.data.user.id)
         }
         return response
     }
@@ -177,6 +179,7 @@ class HushPathApiClient(
             this.authToken = response.data.token
             this.currentUser = response.data.user
             this.isGuest = false
+            ie.hushpath.app.data.session.SessionStore.setUserId(response.data.user.id)
         }
         return response
     }

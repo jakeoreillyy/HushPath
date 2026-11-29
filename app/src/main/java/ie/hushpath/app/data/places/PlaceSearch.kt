@@ -43,17 +43,18 @@ interface PlaceSearch {
     suspend fun resolve(suggestion: PlaceSuggestion): Place
 }
 
-/** Matches the typed text against a fixed list, for builds without a Maps key and for tests. */
-class MockPlaceSearch(private val places: List<Place>) : PlaceSearch {
+/** Matches the typed text against a list of places, for builds without a Maps key and for tests. */
+class MockPlaceSearch(private val placesProvider: () -> List<Place> = { emptyList() }) : PlaceSearch {
+    constructor(places: List<Place>) : this({ places })
 
     override suspend fun suggest(query: String, near: RoutePoint?): List<PlaceSuggestion> {
         val text = query.trim()
         if (text.isEmpty()) return emptyList()
-        return places
+        return placesProvider()
             .filter { it.name.contains(text, ignoreCase = true) }
             .map { PlaceSuggestion(id = it.name, title = it.name) }
     }
 
     override suspend fun resolve(suggestion: PlaceSuggestion): Place =
-        places.firstOrNull { it.name == suggestion.id } ?: throw PlaceSearchException.NotFound()
+        placesProvider().firstOrNull { it.name == suggestion.id } ?: throw PlaceSearchException.NotFound()
 }

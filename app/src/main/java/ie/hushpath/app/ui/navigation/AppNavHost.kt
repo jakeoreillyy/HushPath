@@ -53,7 +53,8 @@ fun AppNavHost() {
             AndroidLocationProvider(context),
             sharedRouteRepository(context),
             sharedPlaceSearch(context),
-            AndroidReverseGeocoder(context)
+            AndroidReverseGeocoder(context),
+            repository
         )
     }
 

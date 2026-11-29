@@ -29,10 +29,10 @@ import org.junit.Before
 import org.junit.Test
 
 private val Trinity = Place("Trinity College", RoutePoint(53.3438, -6.2546))
-private val Work = Place("Work", SavedPlace.WORK.point)
+private val Work = Place("Work", RoutePoint(53.3438, -6.2546))
 // Not at Trinity, which shares Work's point, so a start test can tell the origin from the destination.
 private val Station = Place("Pearse Station", RoutePoint(53.3434, -6.2486))
-private val AtHome = Origin(SavedPlace.HOME.point)
+private val AtHome = Origin(RoutePoint(53.3331, -6.2489))
 private val NoPermission = Origin(DublinCityCentre, FallbackReason.PERMISSION_DENIED)
 
 /** Each lookup waits until the test answers it, so a test controls when, and in which order, they finish. */
@@ -646,12 +646,12 @@ class PlanViewModelTest {
     }
 
     @Test
-    fun startsWithSavedPlacesAndNoChoices() {
+    fun startsWithNoSavedPlacesForGuestAndNoChoices() {
         val viewModel = newViewModel()
 
         val state = viewModel.uiState.value
         assertTrue(state is PlanUiState.Success)
-        assertEquals(SavedPlace.entries, (state as PlanUiState.Success).savedPlaces)
+        assertEquals(emptyList<SavedPlace>(), (state as PlanUiState.Success).savedPlaces)
 
         val choices = viewModel.choices.value
         assertNull(choices.destination)

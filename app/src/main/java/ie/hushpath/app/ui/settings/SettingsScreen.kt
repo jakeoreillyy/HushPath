@@ -227,28 +227,110 @@ fun SettingsScreen(
 
                     // Saved Places Section
                     item {
+                        var showAddDialog by remember { mutableStateOf(false) }
+                        val isGuest = state.userEmail == null
+
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.saved_places_section),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                state.savedPlaces.forEach { place ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = "• " + stringResource(place.label),
-                                        fontSize = 14.sp,
-                                        modifier = Modifier.padding(vertical = 4.dp),
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        text = stringResource(R.string.saved_places_section),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
+                                    if (!isGuest) {
+                                        TextButton(onClick = { showAddDialog = true }) {
+                                            Text(stringResource(R.string.add_saved_place), fontSize = 14.sp)
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                if (isGuest) {
+                                    Text(
+                                        text = stringResource(R.string.guest_saved_places_guard),
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Button(
+                                        onClick = onSignIn,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(stringResource(R.string.sign_in_button))
+                                    }
+                                } else if (state.savedPlaces.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.no_saved_places_yet),
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    state.savedPlaces.forEach { place ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    painter = androidx.compose.ui.res.painterResource(place.iconResId),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Column {
+                                                    Text(
+                                                        text = place.name,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    if (place.address.isNotBlank() && place.address != place.name) {
+                                                        Text(
+                                                            text = place.address,
+                                                            fontSize = 12.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = { viewModel.deleteSavedPlace(place.id) }) {
+                                                Icon(
+                                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_close),
+                                                    contentDescription = stringResource(R.string.delete_saved_place),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
+                        }
+
+                        if (showAddDialog) {
+                            AddSavedPlaceDialog(
+                                onDismiss = { showAddDialog = false },
+                                onAdd = { name, address, lat, lng ->
+                                    viewModel.addSavedPlace(name, address, lat, lng)
+                                    showAddDialog = false
+                                }
+                            )
                         }
                     }
 
@@ -303,6 +385,75 @@ private fun ThemeOption.labelRes(): Int = when (this) {
 private fun AppLanguage.labelRes(): Int = when (this) {
     AppLanguage.ENGLISH -> R.string.language_english
     AppLanguage.IRISH -> R.string.language_irish
+}
+
+@Composable
+private fun AddSavedPlaceDialog(
+    onDismiss: () -> Unit,
+    onAdd: (name: String, address: String, lat: Double, lng: Double) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var latText by remember { mutableStateOf("53.3498") }
+    var lngText by remember { mutableStateOf("-6.2603") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_place_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.place_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text(stringResource(R.string.place_address_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = latText,
+                        onValueChange = { latText = it },
+                        label = { Text(stringResource(R.string.latitude_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = lngText,
+                        onValueChange = { lngText = it },
+                        label = { Text(stringResource(R.string.longitude_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (name.isNotBlank()) {
+                        val lat = latText.toDoubleOrNull() ?: 53.3498
+                        val lng = lngText.toDoubleOrNull() ?: -6.2603
+                        onAdd(name.trim(), address.trim(), lat, lng)
+                    }
+                },
+                enabled = name.isNotBlank()
+            ) {
+                Text(stringResource(R.string.save_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel_button))
+            }
+        }
+    )
 }
 
 @Preview(name = "Light", showBackground = true)
