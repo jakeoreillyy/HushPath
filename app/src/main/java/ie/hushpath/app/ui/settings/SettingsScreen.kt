@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
@@ -43,7 +44,9 @@ fun SettingsScreen(
         onTogglePreferLitStreets = viewModel::togglePreferLitStreets,
         onTogglePreferParks = viewModel::togglePreferParks,
         onThemeChange = viewModel::setThemeOption,
-        onLanguageChange = viewModel::setLanguage
+        onLanguageChange = viewModel::setLanguage,
+        onDeleteSavedPlace = viewModel::deleteSavedPlace,
+        onAddSavedPlace = viewModel::addSavedPlace
     )
 }
 
@@ -56,7 +59,9 @@ internal fun SettingsContent(
     onTogglePreferLitStreets: (Boolean) -> Unit,
     onTogglePreferParks: (Boolean) -> Unit,
     onThemeChange: (ThemeOption) -> Unit,
-    onLanguageChange: (AppLanguage) -> Unit
+    onLanguageChange: (AppLanguage) -> Unit,
+    onDeleteSavedPlace: (Long) -> Unit,
+    onAddSavedPlace: (String, String, Double, Double) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -336,7 +341,7 @@ internal fun SettingsContent(
                                                     }
                                                 }
                                             }
-                                            IconButton(onClick = { viewModel.deleteSavedPlace(place.id) }) {
+                                            IconButton(onClick = { onDeleteSavedPlace(place.id) }) {
                                                 Icon(
                                                     painter = androidx.compose.ui.res.painterResource(R.drawable.ic_close),
                                                     contentDescription = stringResource(R.string.delete_saved_place),
@@ -353,12 +358,10 @@ internal fun SettingsContent(
                             AddSavedPlaceDialog(
                                 onDismiss = { showAddDialog = false },
                                 onAdd = { name, address, lat, lng ->
-                                    viewModel.addSavedPlace(name, address, lat, lng)
+                                    onAddSavedPlace(name, address, lat, lng)
                                     showAddDialog = false
                                 }
                             )
-                        }
-                    }
                         }
                     }
 
@@ -495,7 +498,7 @@ fun SettingsScreenPreview() {
                 preferLitStreets = false,
                 preferParks = true,
                 darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
-                savedPlaces = SavedPlace.entries,
+                savedPlaces = emptyList(),
                 userEmail = "walker@example.com"
             ),
             onSignIn = {},
@@ -504,7 +507,9 @@ fun SettingsScreenPreview() {
             onTogglePreferLitStreets = {},
             onTogglePreferParks = {},
             onThemeChange = {},
-            onLanguageChange = {}
+            onLanguageChange = {},
+            onDeleteSavedPlace = {},
+            onAddSavedPlace = { _, _, _, _ -> }
         )
     }
 }

@@ -1,6 +1,8 @@
 package ie.hushpath.app.ui.plan
 
 import androidx.lifecycle.SavedStateHandle
+import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RoutePoint
 import ie.hushpath.app.data.db.SavedPlaceEntity
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
@@ -49,7 +51,7 @@ private class DummyLocationProvider : LocationProvider {
 }
 
 private class DummyReverseGeocoder : ReverseGeocoder {
-    override suspend fun nameAt(point: RoutePoint): String = "Dublin"
+    override suspend fun nameAt(point: RoutePoint): String? = "Dublin"
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

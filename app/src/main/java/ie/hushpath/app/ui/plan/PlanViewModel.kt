@@ -10,6 +10,7 @@ import ie.hushpath.app.core.RoutePoint
 import ie.hushpath.app.core.RouteType
 import ie.hushpath.app.core.SavedPlace
 import ie.hushpath.app.core.SensoryOption
+import ie.hushpath.app.core.toSavedPlace
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.PlaceSearch
