@@ -52,6 +52,8 @@
     <string name="home_find_quiet_route">Find quiet route</string>
     <string name="home_selected_location">Selected location</string>
     <string name="home_pick_a_place">Pick a saved place to find a route.</string>
+    <string name="home_menu_open">Open menu</string>
+    <string name="home_menu_close">Close menu</string>
 
     <string name="walk_history_title">Walk history</string>
     <string name="no_walks_yet">No walks yet</string>

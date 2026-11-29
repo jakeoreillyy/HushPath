@@ -106,11 +106,17 @@ fun AppNavHost() {
         }
         composable(Routes.SETTINGS) {
             val settingsViewModel: SettingsViewModel = viewModel { SettingsViewModel(repository) }
+            val goToLogin = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.LOGIN) }
             SettingsScreen(
                 // Opens Login on top of Settings, so Back returns here. Signing in from it
-                // clears the whole back stack, leaving a single Home.
+                // clears the whole back stack, leaving a single Home. That keeps a guest's trip,
+                // but logging out drops it, so the next person to use the app doesn't see it.
                 onSignIn = dropUnlessResumed { navController.navigate(Routes.LOGIN) },
-                onLogOut = dropUnlessResumed { navController.navigateAndClearBackStack(Routes.LOGIN) },
+                // The screen has logged out by now, so the trip is cleared even if the tap is too late to navigate.
+                onLogOut = {
+                    planViewModel.clearTrip()
+                    goToLogin()
+                },
                 viewModel = settingsViewModel
             )
         }

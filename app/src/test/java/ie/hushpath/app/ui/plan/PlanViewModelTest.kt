@@ -730,6 +730,77 @@ class PlanViewModelTest {
     }
 
     @Test
+    fun clearingTheTripForgetsTheChoicesTheRouteAndTheSearch() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseStart(Station)
+        viewModel.chooseDestination(Work)
+        viewModel.setDetour(1.8f)
+        viewModel.setSensoryOption(SensoryOption.LIT_STREETS, selected = true)
+        settle()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+        viewModel.searchPlaces(SearchTarget.DESTINATION, "Pearse")
+
+        viewModel.clearTrip()
+
+        assertEquals(TripChoices(), viewModel.choices.value)
+        assertEquals(RouteCompareUiState.Empty, viewModel.compareState.value)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).route)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).estimate)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
+    }
+
+    @Test
+    fun clearingTheTripKeepsWhereTheUserIs() {
+        val viewModel = newViewModelAtHome(FakeRouteRepository())
+        viewModel.chooseDestination(Work)
+
+        viewModel.clearTrip()
+
+        assertEquals(AtHome, viewModel.origin.value)
+    }
+
+    @Test
+    fun aRouteAnsweredAfterClearingTheTripIsIgnored() {
+        val routes = FakeRouteRepository()
+        val viewModel = newViewModelAtHome(routes)
+        viewModel.chooseDestination(Work)
+        settle()
+
+        viewModel.clearTrip()
+        routes.calls.single().answer.complete(SampleRouteComparison)
+        settle()
+
+        assertEquals(RouteCompareUiState.Empty, viewModel.compareState.value)
+        assertNull((viewModel.uiState.value as PlanUiState.Success).route)
+    }
+
+    @Test
+    fun aMapTapNamedAfterClearingTheTripChoosesNothing() {
+        val names = FakeReverseGeocoder()
+        val viewModel = newViewModel(names = names)
+        viewModel.chooseDestinationAt(Station.point!!, "Selected location")
+
+        viewModel.clearTrip()
+        names.lookups.single().second.complete("12 Pearse Street")
+
+        assertNull(viewModel.choices.value.destination)
+    }
+
+    @Test
+    fun aSuggestionResolvedAfterClearingTheTripChoosesNothing() {
+        val places = FakePlaceSearch()
+        val viewModel = newViewModel(places = places)
+        viewModel.pickSuggestion(SearchTarget.DESTINATION, PearseSuggestion)
+
+        viewModel.clearTrip()
+        places.resolves.single().second.complete(Station)
+
+        assertNull(viewModel.choices.value.destination)
+        assertEquals(PlaceSearchUiState(), viewModel.search.value)
+    }
+
+    @Test
     fun clearingDestinationKeepsOtherChoices() {
         val viewModel = newViewModel()
         viewModel.setDetour(1.2f)

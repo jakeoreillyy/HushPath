@@ -374,6 +374,19 @@ class PlanViewModel(
         updateChoices(change)
     }
 
+    /**
+     * Forgets the trip and anything still being looked up for it, so the next person to use the app doesn't
+     * inherit it. Where the user is isn't part of the trip: it belongs to the device, not the account.
+     */
+    fun clearTrip() {
+        clearSearch()
+        // Map taps still being named, which would otherwise choose a place after this.
+        taps.values.forEach { it.cancel() }
+        taps.clear()
+        // The route request under way is dropped with the choices it was for, and the shown route with it.
+        savedStateHandle[CHOICES_KEY] = TripChoices()
+    }
+
     fun setDetour(detour: Float) = updateChoices { it.copy(detour = detour) }
 
     fun setSensoryOption(option: SensoryOption, selected: Boolean) = updateChoices {

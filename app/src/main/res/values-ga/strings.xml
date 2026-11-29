@@ -51,6 +51,8 @@
     <string name="home_selected_location">Suíomh roghnaithe</string>
     <string name="home_pick_a_place">Roghnaigh áit shábháilte chun bealach a aimsiú.</string>
     <string name="home_find_quiet_route">Aimsigh bealach ciúin</string>
+    <string name="home_menu_open">Oscail an roghchlár</string>
+    <string name="home_menu_close">Dún an roghchlár</string>
 
     <string name="walk_history_title">Stair na siúlóidí</string>
     <string name="no_walks_yet">Gan siúlóidí fós</string>
