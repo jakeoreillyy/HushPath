@@ -3,6 +3,7 @@ package ie.hushpath.app.core
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ie.hushpath.app.R
+import ie.hushpath.app.data.db.SavedPlaceEntity
 import java.io.Serializable
 import kotlin.math.roundToInt
 
@@ -102,16 +103,42 @@ val SampleRouteComparison = RouteComparison(
     freshness = DataFreshness(crowdsMeasuredMinutesAgo = 4, worksEstimated = true)
 )
 
-// Fixed Dublin coordinates.
-enum class SavedPlace(
-    @param:StringRes val label: Int,
-    @param:DrawableRes val icon: Int,
-    val point: RoutePoint
-) {
-    HOME(R.string.saved_place_home, R.drawable.ic_home, RoutePoint(53.3331, -6.2489)),
-    WORK(R.string.saved_place_work, R.drawable.ic_work, RoutePoint(53.3438, -6.2546)),
-    CAFE(R.string.saved_place_cafe, R.drawable.ic_local_cafe, RoutePoint(53.3412, -6.2631))
+data class SavedPlace(
+    val id: Long = 0,
+    val name: String,
+    val address: String = "",
+    val point: RoutePoint,
+    val iconResName: String = "ic_location_on"
+) : Serializable {
+    @get:DrawableRes
+    val iconResId: Int
+        get() = when (iconResName) {
+            "ic_home" -> R.drawable.ic_home
+            "ic_work" -> R.drawable.ic_work
+            "ic_local_cafe" -> R.drawable.ic_local_cafe
+            else -> R.drawable.ic_location_on
+        }
+
+    fun toPlace(): Place = Place(name, point)
 }
+
+fun SavedPlaceEntity.toSavedPlace(): SavedPlace = SavedPlace(
+    id = placeId,
+    name = name,
+    address = address,
+    point = RoutePoint(latitude, longitude),
+    iconResName = iconResName
+)
+
+fun SavedPlace.toEntity(userId: String): SavedPlaceEntity = SavedPlaceEntity(
+    placeId = id,
+    userId = userId,
+    name = name,
+    address = address,
+    latitude = point.lat,
+    longitude = point.lng,
+    iconResName = iconResName
+)
 
 enum class SensoryOption(@param:StringRes val label: Int) {
     AVOID_STEPS(R.string.sensory_avoid_steps),

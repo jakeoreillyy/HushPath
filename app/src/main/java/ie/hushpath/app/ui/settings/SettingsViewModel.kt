@@ -5,13 +5,20 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ie.hushpath.app.core.SavedPlace
+import ie.hushpath.app.core.toSavedPlace
 import ie.hushpath.app.data.api.ClientUserPreferencesDto
 import ie.hushpath.app.data.api.HushPathApiClient
+import ie.hushpath.app.data.db.SavedPlaceEntity
 import ie.hushpath.app.data.db.UserPreferencesEntity
 import ie.hushpath.app.data.repository.HushPathRepository
+import ie.hushpath.app.data.session.SessionStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 // The state holds data only. The screen turns these into text with string resources.
@@ -35,11 +42,15 @@ sealed interface SettingsUiState {
     object Error : SettingsUiState
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModel(
     private val repository: HushPathRepository? = null,
     private val apiClient: HushPathApiClient = HushPathApiClient.instance,
-    private val currentUserId: String = apiClient.localUserId
+    private val currentUserIdFlow: Flow<String?> = SessionStore.currentUserId
 ) : ViewModel() {
+
+    private val currentUserId: String
+        get() = apiClient.currentUser?.id ?: SessionStore.currentUserId.value ?: HushPathApiClient.GUEST_USER_ID
 
     private val _uiState = MutableStateFlow<SettingsUiState>(
         SettingsUiState.Success(
@@ -47,7 +58,7 @@ class SettingsViewModel(
             preferLitStreets = false,
             preferParks = false,
             darkThemeOption = ThemeStore.load(),
-            savedPlaces = listOf(SavedPlace.HOME, SavedPlace.WORK, SavedPlace.CAFE),
+            savedPlaces = emptyList(),
             userEmail = apiClient.currentUser?.email
         )
     )
@@ -69,6 +80,25 @@ class SettingsViewModel(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Collect saved places for current user
+        viewModelScope.launch {
+            currentUserIdFlow.flatMapLatest { userId ->
+                if (userId != null && repository != null) {
+                    repository.getSavedPlaces(userId)
+                } else {
+                    flowOf(emptyList())
+                }
+            }.collect { entities ->
+                val current = _uiState.value
+                if (current is SettingsUiState.Success) {
+                    _uiState.value = current.copy(
+                        savedPlaces = entities.map { it.toSavedPlace() },
+                        userEmail = apiClient.currentUser?.email
+                    )
                 }
             }
         }
@@ -135,10 +165,43 @@ class SettingsViewModel(
         }
     }
 
+    fun deleteSavedPlace(placeId: Long) {
+        repository?.let { repo ->
+            viewModelScope.launch {
+                repo.deleteSavedPlace(placeId)
+            }
+        }
+    }
+
+    fun addSavedPlace(
+        name: String,
+        address: String,
+        latitude: Double,
+        longitude: Double,
+        iconResName: String = "ic_location_on"
+    ) {
+        val userId = apiClient.currentUser?.id ?: SessionStore.currentUserId.value ?: return
+        repository?.let { repo ->
+            viewModelScope.launch {
+                repo.insertSavedPlace(
+                    SavedPlaceEntity(
+                        userId = userId,
+                        name = name,
+                        address = address,
+                        latitude = latitude,
+                        longitude = longitude,
+                        iconResName = iconResName
+                    )
+                )
+            }
+        }
+    }
+
     fun logout() {
         apiClient.authToken = null
         apiClient.currentUser = null
         apiClient.isGuest = true
+        SessionStore.clear()
         // Drop the email so the screen shows the signed-out state straight away.
         (_uiState.value as? SettingsUiState.Success)?.let { _uiState.value = it.copy(userEmail = null) }
     }

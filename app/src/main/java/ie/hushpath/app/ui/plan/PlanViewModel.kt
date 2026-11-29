@@ -10,6 +10,7 @@ import ie.hushpath.app.core.RoutePoint
 import ie.hushpath.app.core.RouteType
 import ie.hushpath.app.core.SavedPlace
 import ie.hushpath.app.core.SensoryOption
+import ie.hushpath.app.core.toSavedPlace
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.PlaceSearch
@@ -23,6 +24,7 @@ import java.io.Serializable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +33,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import ie.hushpath.app.data.db.SavedPlaceEntity
+import ie.hushpath.app.data.repository.HushPathRepository
+import ie.hushpath.app.data.session.SessionStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -143,12 +152,15 @@ private data class RouteRequest(
     val from: RoutePoint? get() = walkOrigin ?: if (start != null) start.point else deviceOrigin
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PlanViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val locationProvider: LocationProvider,
     private val routeRepository: RouteRepository,
     private val placeSearch: PlaceSearch,
-    private val reverseGeocoder: ReverseGeocoder
+    private val reverseGeocoder: ReverseGeocoder,
+    private val repository: HushPathRepository? = null,
+    private val currentUserIdFlow: StateFlow<String?> = SessionStore.currentUserId
 ) : ViewModel() {
 
     private val _compareState = MutableStateFlow<RouteCompareUiState>(RouteCompareUiState.Empty)
@@ -159,9 +171,46 @@ class PlanViewModel(
     // A new start or destination clears it, as the last one was for another trip.
     private val shownRoute = MutableStateFlow<RouteComparison?>(null)
 
-    val uiState: StateFlow<PlanUiState> = shownRoute
-        .map { PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = it?.toEstimate(), route = it) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, PlanUiState.Success(SavedPlace.entries, estimate = null))
+    val savedPlaces: StateFlow<List<SavedPlace>> = currentUserIdFlow
+        .flatMapLatest { userId ->
+            if (userId != null && repository != null) {
+                repository.getSavedPlaces(userId).map { entities ->
+                    entities.map { it.toSavedPlace() }
+                }
+            } else {
+                flowOf(emptyList())
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val uiState: StateFlow<PlanUiState> = combine(savedPlaces, shownRoute) { places, route ->
+        PlanUiState.Success(savedPlaces = places, estimate = route?.toEstimate(), route = route)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, PlanUiState.Success(savedPlaces = emptyList(), estimate = null))
+
+    fun saveSavedPlace(name: String, place: Place, iconResName: String = "ic_location_on") {
+        val userId = currentUserIdFlow.value ?: return
+        val point = place.point ?: return
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.insertSavedPlace(
+                SavedPlaceEntity(
+                    userId = userId,
+                    name = name.ifBlank { place.name },
+                    address = place.name,
+                    latitude = point.lat,
+                    longitude = point.lng,
+                    iconResName = iconResName
+                )
+            )
+        }
+    }
+
+    fun deleteSavedPlace(savedPlace: SavedPlace) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.deleteSavedPlace(savedPlace.id)
+        }
+    }
 
     // Bumped by retryCompare so the same request runs again.
     private val attempt = MutableStateFlow(0)

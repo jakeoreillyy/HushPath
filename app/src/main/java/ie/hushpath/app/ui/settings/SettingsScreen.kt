@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.hushpath.app.R
@@ -43,7 +44,9 @@ fun SettingsScreen(
         onTogglePreferLitStreets = viewModel::togglePreferLitStreets,
         onTogglePreferParks = viewModel::togglePreferParks,
         onThemeChange = viewModel::setThemeOption,
-        onLanguageChange = viewModel::setLanguage
+        onLanguageChange = viewModel::setLanguage,
+        onDeleteSavedPlace = viewModel::deleteSavedPlace,
+        onAddSavedPlace = viewModel::addSavedPlace
     )
 }
 
@@ -56,7 +59,9 @@ internal fun SettingsContent(
     onTogglePreferLitStreets: (Boolean) -> Unit,
     onTogglePreferParks: (Boolean) -> Unit,
     onThemeChange: (ThemeOption) -> Unit,
-    onLanguageChange: (AppLanguage) -> Unit
+    onLanguageChange: (AppLanguage) -> Unit,
+    onDeleteSavedPlace: (Long) -> Unit,
+    onAddSavedPlace: (String, String, Double, Double) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -253,28 +258,110 @@ internal fun SettingsContent(
 
                     // Saved Places Section
                     item {
+                        var showAddDialog by remember { mutableStateOf(false) }
+                        val isGuest = state.userEmail == null
+
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.saved_places_section),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                state.savedPlaces.forEach { place ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = "• " + stringResource(place.label),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(vertical = 4.dp),
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        text = stringResource(R.string.saved_places_section),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
+                                    if (!isGuest) {
+                                        TextButton(onClick = { showAddDialog = true }) {
+                                            Text(stringResource(R.string.add_saved_place), fontSize = 14.sp)
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                if (isGuest) {
+                                    Text(
+                                        text = stringResource(R.string.guest_saved_places_guard),
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Button(
+                                        onClick = onSignIn,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(stringResource(R.string.sign_in_button))
+                                    }
+                                } else if (state.savedPlaces.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.no_saved_places_yet),
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    state.savedPlaces.forEach { place ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    painter = androidx.compose.ui.res.painterResource(place.iconResId),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Column {
+                                                    Text(
+                                                        text = place.name,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    if (place.address.isNotBlank() && place.address != place.name) {
+                                                        Text(
+                                                            text = place.address,
+                                                            fontSize = 12.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = { onDeleteSavedPlace(place.id) }) {
+                                                Icon(
+                                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_close),
+                                                    contentDescription = stringResource(R.string.delete_saved_place),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
+                        }
+
+                        if (showAddDialog) {
+                            AddSavedPlaceDialog(
+                                onDismiss = { showAddDialog = false },
+                                onAdd = { name, address, lat, lng ->
+                                    onAddSavedPlace(name, address, lat, lng)
+                                    showAddDialog = false
+                                }
+                            )
                         }
                     }
 
@@ -331,6 +418,75 @@ private fun AppLanguage.labelRes(): Int = when (this) {
     AppLanguage.IRISH -> R.string.language_irish
 }
 
+@Composable
+private fun AddSavedPlaceDialog(
+    onDismiss: () -> Unit,
+    onAdd: (name: String, address: String, lat: Double, lng: Double) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var latText by remember { mutableStateOf("53.3498") }
+    var lngText by remember { mutableStateOf("-6.2603") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_place_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.place_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text(stringResource(R.string.place_address_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = latText,
+                        onValueChange = { latText = it },
+                        label = { Text(stringResource(R.string.latitude_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = lngText,
+                        onValueChange = { lngText = it },
+                        label = { Text(stringResource(R.string.longitude_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (name.isNotBlank()) {
+                        val lat = latText.toDoubleOrNull() ?: 53.3498
+                        val lng = lngText.toDoubleOrNull() ?: -6.2603
+                        onAdd(name.trim(), address.trim(), lat, lng)
+                    }
+                },
+                enabled = name.isNotBlank()
+            ) {
+                Text(stringResource(R.string.save_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel_button))
+            }
+        }
+    )
+}
+
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -342,7 +498,7 @@ fun SettingsScreenPreview() {
                 preferLitStreets = false,
                 preferParks = true,
                 darkThemeOption = ThemeOption.FOLLOW_SYSTEM,
-                savedPlaces = SavedPlace.entries,
+                savedPlaces = emptyList(),
                 userEmail = "walker@example.com"
             ),
             onSignIn = {},
@@ -351,7 +507,9 @@ fun SettingsScreenPreview() {
             onTogglePreferLitStreets = {},
             onTogglePreferParks = {},
             onThemeChange = {},
-            onLanguageChange = {}
+            onLanguageChange = {},
+            onDeleteSavedPlace = {},
+            onAddSavedPlace = { _, _, _, _ -> }
         )
     }
 }

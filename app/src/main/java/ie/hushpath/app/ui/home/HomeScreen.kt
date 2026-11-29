@@ -344,7 +344,7 @@ private fun HomeContent(
                             onRetrySearch = onRetrySearch,
                             savedPlaces = success?.savedPlaces.orEmpty(),
                             onSavedPlaceClick = { place ->
-                                onChooseStart(Place(resources.getString(place.label), place.point))
+                                onChooseStart(Place(place.name, place.point))
                                 closeStartPicker()
                             },
                             onUseCurrentLocation = {
@@ -384,7 +384,7 @@ private fun HomeContent(
                             onSavedPlaceClick = { place ->
                                 focusManager.clearFocus()
                                 onClearSearch()
-                                onChooseDestination(Place(resources.getString(place.label), place.point))
+                                onChooseDestination(Place(place.name, place.point))
                             }
                         )
                     } else {
@@ -782,10 +782,10 @@ private fun SavedPlaceChips(
         savedPlaces.forEach { place ->
             AssistChip(
                 onClick = { onSavedPlaceClick(place) },
-                label = { Text(stringResource(place.label)) },
+                label = { Text(place.name) },
                 leadingIcon = {
                     Icon(
-                        painter = painterResource(place.icon),
+                        painter = painterResource(place.iconResId),
                         contentDescription = null,
                         modifier = Modifier.size(AssistChipDefaults.IconSize)
                     )
@@ -1017,13 +1017,18 @@ private fun SensoryOptionRow(
     }
 }
 
+private val SampleSavedPlaces = listOf(
+    SavedPlace(1, "Home", point = RoutePoint(53.3331, -6.2489), iconResName = "ic_home"),
+    SavedPlace(2, "Work", point = RoutePoint(53.3438, -6.2546), iconResName = "ic_work")
+)
+
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeScreenPreview() {
     HushPathTheme {
         HomeContent(
-            uiState = PlanUiState.Success(savedPlaces = SavedPlace.entries, estimate = SampleEstimate),
+            uiState = PlanUiState.Success(savedPlaces = SampleSavedPlaces, estimate = SampleEstimate),
             choices = TripChoices(),
             onChooseDestination = {},
             onClearDestination = {},
@@ -1071,7 +1076,7 @@ private fun SearchSectionPreview() {
             SearchSection(
                 query = "",
                 onQueryChange = {},
-                savedPlaces = SavedPlace.entries,
+                savedPlaces = SampleSavedPlaces,
                 isLoading = false,
                 onSearch = {},
                 onSavedPlaceClick = {},
