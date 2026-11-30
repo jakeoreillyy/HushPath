@@ -44,7 +44,10 @@ data class RouteResult(
     val score: Int,
     val reasons: List<RouteReason> = emptyList(),
     /** Empty when the route has no turn-by-turn steps, such as the sample route. */
-    val steps: List<RouteStep> = emptyList()
+    val steps: List<RouteStep> = emptyList(),
+    val quietScore: Int = score,
+    val shortScore: Int = 100,
+    val confidenceScore: Int = 90
 )
 
 data class DataFreshness(val crowdsMeasuredMinutesAgo: Int, val worksEstimated: Boolean)
@@ -53,7 +56,8 @@ data class RouteComparison(
     val quiet: RouteResult,
     val shortest: RouteResult,
     /** Null when nothing measured how fresh the crowd and roadworks data is, as with live Google routes. */
-    val freshness: DataFreshness?
+    val freshness: DataFreshness?,
+    val constraintFailureReason: String? = null
 ) {
     val extraMinutes: Int get() = quiet.minutes - shortest.minutes
 
@@ -83,6 +87,9 @@ val SampleRouteComparison = RouteComparison(
         distanceKm = 1.1f,
         minutes = 14,
         score = 82,
+        quietScore = 82,
+        shortScore = 82,
+        confidenceScore = 90,
         reasons = listOf(
             RouteReason.AvoidsWorksZones(count = 2),
             RouteReason.QuieterThanShortest(percent = 18),
@@ -98,7 +105,10 @@ val SampleRouteComparison = RouteComparison(
         ),
         distanceKm = 0.9f,
         minutes = 11,
-        score = 54
+        score = 54,
+        quietScore = 54,
+        shortScore = 100,
+        confidenceScore = 90
     ),
     freshness = DataFreshness(crowdsMeasuredMinutesAgo = 4, worksEstimated = true)
 )

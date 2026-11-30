@@ -30,28 +30,40 @@ fun compareRoutes(routes: List<WalkingRoute>, detour: Float): RouteComparison {
     val analysed = routes.map { Analysed(it, countTurns(it.path)) }
     val shortest = analysed.minWith(compareBy({ it.route.distanceMeters }, { it.route.durationSeconds }))
     val longestAllowed = shortest.route.distanceMeters * detour.coerceAtLeast(1f)
-    // Ties fall back to the shortest route's order, so a route no calmer than it is never picked.
-    val quiet = analysed
-        .filter { it.route.distanceMeters <= longestAllowed }
-        .minWith(compareBy({ it.turns }, { it.route.distanceMeters }, { it.route.durationSeconds }))
+    val allowedRoutes = analysed.filter { it.route.distanceMeters <= longestAllowed }
+
+    val quiet = if (allowedRoutes.isNotEmpty()) {
+        allowedRoutes.minWith(compareBy({ it.turns }, { it.route.distanceMeters }, { it.route.durationSeconds }))
+    } else {
+        shortest
+    }
+
+    val constraintFailure = if (allowedRoutes.isEmpty() && routes.size > 1) "CAP_EXCEEDED" else null
 
     return RouteComparison(
-        quiet = quiet.toResult(reasons = reasonsFor(quiet, shortest)),
-        shortest = shortest.toResult(),
-        // Nothing here measures crowds or roadworks, so there is nothing to say about how fresh it is.
-        freshness = null
+        quiet = quiet.toResult(shortestDistMeters = shortest.route.distanceMeters, reasons = reasonsFor(quiet, shortest)),
+        shortest = shortest.toResult(shortestDistMeters = shortest.route.distanceMeters),
+        freshness = null,
+        constraintFailureReason = constraintFailure
     )
 }
 
 private class Analysed(val route: WalkingRoute, val turns: Int) {
-    fun toResult(reasons: List<RouteReason> = emptyList()) = RouteResult(
-        path = route.path,
-        distanceKm = route.distanceMeters / 1000f,
-        minutes = max(1, (route.durationSeconds / 60.0).roundToInt()),
-        score = calmnessScore(turns / max(route.distanceMeters / 1000.0, MIN_SCORED_KM)),
-        reasons = reasons,
-        steps = route.steps
-    )
+    fun toResult(shortestDistMeters: Int = route.distanceMeters, reasons: List<RouteReason> = emptyList()): RouteResult {
+        val quiet = calmnessScore(turns / max(route.distanceMeters / 1000.0, MIN_SCORED_KM))
+        val short = ((shortestDistMeters.toFloat() / max(route.distanceMeters, 1)) * 100).roundToInt().coerceIn(0, 100)
+        return RouteResult(
+            path = route.path,
+            distanceKm = route.distanceMeters / 1000f,
+            minutes = max(1, (route.durationSeconds / 60.0).roundToInt()),
+            score = quiet,
+            quietScore = quiet,
+            shortScore = short,
+            confidenceScore = 90,
+            reasons = reasons,
+            steps = route.steps
+        )
+    }
 }
 
 // Only a reason the data supports: no roadworks or main-road reasons, as nothing measures them.

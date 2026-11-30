@@ -237,6 +237,25 @@ private fun RouteCompareContent(
             )
         }
 
+        if (comparison.constraintFailureReason != null) {
+            val failureMsg = when (comparison.constraintFailureReason) {
+                "NO_LIT_ROUTE_WITHIN_CAP" -> stringResource(R.string.constraint_failure_no_lit)
+                else -> stringResource(R.string.constraint_failure_cap_exceeded)
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = failureMsg,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+
         Text(
             text = if (comparison.isSameRoute) {
                 stringResource(R.string.route_compare_same_route)

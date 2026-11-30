@@ -148,6 +148,11 @@
     <string name="route_compare_empty">No route found</string>
     <string name="route_compare_error">Could not load routes</string>
     <string name="route_compare_retry">Try again</string>
+    <string name="quiet_score_badge">Quiet %1$d · +%2$d min</string>
+    <string name="short_score_badge">Short %1$d</string>
+    <string name="confidence_score_badge">Confidence %1$d%%</string>
+    <string name="constraint_failure_no_lit">No lit route within limit. Try a higher cap or turn off Only lit streets.</string>
+    <string name="constraint_failure_cap_exceeded">No quieter route within your detour cap.</string>
 
     <string name="friends_title">Friends &amp; Requests</string>
     <string name="no_friends_yet">No friends added yet</string>
