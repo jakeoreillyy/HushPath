@@ -1,7 +1,10 @@
-# Google Maps API key, used for the map and for walking routes. Without a real key the app still
-# builds and shows sample routes instead of live ones.
+# Google Maps API key, used for the map, place search and walking routes. Without a real key the app
+# still builds and shows sample routes instead of live ones (and the map stays blank).
 MAPS_API_KEY=<your-maps-api-key>
 
-# Backend address. The default (http://10.0.2.2:8080) reaches the host machine from the emulator;
-# a physical device needs your computer's LAN address (or http://localhost:8080 with `adb reverse tcp:8080 tcp:8080`).
-# API_BASE_URL=http://192.168.1.20:8080
+# Backend address. The default is http://localhost:8080, which works on the emulator and on a USB phone
+# once you forward the port to your computer (run this each time the device reconnects):
+#   adb reverse tcp:8080 tcp:8080
+# Android 17 blocks apps from reaching local-network addresses (10.0.2.2, 192.168.x.x), so use the
+# adb reverse route rather than a LAN IP. For a hosted server, set its https address instead:
+# API_BASE_URL=https://your-backend.example.com
