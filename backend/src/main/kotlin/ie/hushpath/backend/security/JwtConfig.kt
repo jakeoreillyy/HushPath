@@ -3,6 +3,7 @@ package ie.hushpath.backend.security
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
+import ie.hushpath.backend.Settings
 import org.slf4j.LoggerFactory
 import java.security.SecureRandom
 import java.util.Base64
@@ -15,7 +16,7 @@ object JwtConfig {
     private val log = LoggerFactory.getLogger(JwtConfig::class.java)
 
     // Declared after `log`, which resolveSecret uses while the object initialises.
-    private val secret: String = resolveSecret(System.getenv(SECRET_ENV_VAR))
+    private val secret: String = resolveSecret(Settings.get(SECRET_ENV_VAR))
 
     // Uses the configured secret if set, otherwise a random per-startup one (so none is stored in source).
     // A configured secret that is too short stops the server starting rather than signing weak tokens.

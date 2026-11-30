@@ -21,9 +21,20 @@ import io.ktor.server.plugins.statuspages.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 
+private const val DEFAULT_PORT = 8080
+
 fun main() {
-    embeddedServer(CIO, port = 8080, host = "0.0.0.0", module = Application::module)
+    embeddedServer(CIO, port = resolvePort(System.getenv("PORT")), host = "0.0.0.0", module = Application::module)
         .start(wait = true)
+}
+
+// Hosts such as Render and Railway say which port to listen on in PORT. A bad value stops the server starting,
+// since quietly listening on the default would leave the host with nothing to route to.
+internal fun resolvePort(value: String?): Int {
+    if (value.isNullOrBlank()) return DEFAULT_PORT
+    val port = value.trim().toIntOrNull()
+    require(port != null && port in 1..65535) { "PORT must be a number from 1 to 65535, not \"$value\"" }
+    return port
 }
 
 fun Application.module() {

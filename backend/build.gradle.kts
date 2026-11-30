@@ -26,6 +26,8 @@ dependencies {
     implementation(libs.exposed.dao)
     implementation(libs.exposed.jdbc)
     implementation(libs.h2.database)
+    implementation(libs.postgresql)
+    implementation(libs.hikaricp)
 
     // Password hashing
     implementation(libs.jbcrypt)
