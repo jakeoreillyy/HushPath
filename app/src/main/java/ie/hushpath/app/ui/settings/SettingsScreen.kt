@@ -248,7 +248,7 @@ internal fun SettingsContent(
                                         ) {
                                             RadioButton(selected = option == selected, onClick = null)
                                             Spacer(modifier = Modifier.width(12.dp))
-                                            Text("${option.flag}  " + stringResource(option.labelRes()), style = MaterialTheme.typography.bodyMedium)
+                                            Text(stringResource(option.labelRes()), style = MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                 }

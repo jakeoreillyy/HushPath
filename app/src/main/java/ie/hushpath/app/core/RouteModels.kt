@@ -18,10 +18,12 @@ data class Place(val name: String, val point: RoutePoint?) : Serializable
 
 enum class RouteType { QUIET, SHORTEST }
 
-sealed interface RouteReason {
-    data class AvoidsWorksZones(val count: Int) : RouteReason
-    data class QuieterThanShortest(val percent: Int) : RouteReason
-    data object AwayFromMainRoads : RouteReason
+/** The server's reasons for not offering a quieter route. Each names the setting behind it. */
+enum class RouteNotice {
+    NO_QUIETER_ROUTE_WITHIN_CAP,
+    NO_LIT_ROUTE_WITHIN_CAP,
+    NO_STEP_FREE_ROUTE_WITHIN_CAP,
+    NO_LIT_STEP_FREE_ROUTE_WITHIN_CAP
 }
 
 /** What the walker does at the start of a step. Left and right cover every slight, sharp and keep variant. */
@@ -41,23 +43,21 @@ data class RouteResult(
     val path: List<RoutePoint>,
     val distanceKm: Float,
     val minutes: Int,
-    val score: Int,
-    val reasons: List<RouteReason> = emptyList(),
-    /** Empty when the route has no turn-by-turn steps, such as the sample route. */
+    /** Null when no data covers the route, so it has no honest quiet score. */
+    val score: Int?,
+    /** Empty when the route has no turn-by-turn steps, such as one the server made. */
     val steps: List<RouteStep> = emptyList(),
-    val quietScore: Int = score,
-    val shortScore: Int = 100,
-    val confidenceScore: Int = 90
+    /** 100 x the shortest route's length / this route's length. Null when the server had no scores. */
+    val shortScore: Int?,
+    /** How much of the scoring had data behind it, out of 100. Null when the server had no scores. */
+    val confidenceScore: Int?
 )
-
-data class DataFreshness(val crowdsMeasuredMinutesAgo: Int, val worksEstimated: Boolean)
 
 data class RouteComparison(
     val quiet: RouteResult,
     val shortest: RouteResult,
-    /** Null when nothing measured how fresh the crowd and roadworks data is, as with live Google routes. */
-    val freshness: DataFreshness?,
-    val constraintFailureReason: String? = null
+    /** Why the answer is not the usual choice of routes, from the server, or null. */
+    val notice: RouteNotice? = null
 ) {
     val extraMinutes: Int get() = quiet.minutes - shortest.minutes
 
@@ -72,46 +72,6 @@ data class RouteComparison(
     /** Google found no other way to walk it, or none within the detour allowed. */
     val isSameRoute: Boolean get() = quiet == shortest
 }
-
-val SampleRouteComparison = RouteComparison(
-    quiet = RouteResult(
-        path = listOf(
-            RoutePoint(53.3441, -6.2560),
-            RoutePoint(53.3446, -6.2594),
-            RoutePoint(53.3444, -6.2628),
-            RoutePoint(53.3461, -6.2638),
-            RoutePoint(53.3469, -6.2635),
-            RoutePoint(53.3490, -6.2615),
-            RoutePoint(53.3498, -6.2603)
-        ),
-        distanceKm = 1.1f,
-        minutes = 14,
-        score = 82,
-        quietScore = 82,
-        shortScore = 82,
-        confidenceScore = 90,
-        reasons = listOf(
-            RouteReason.AvoidsWorksZones(count = 2),
-            RouteReason.QuieterThanShortest(percent = 18),
-            RouteReason.AwayFromMainRoads
-        )
-    ),
-    shortest = RouteResult(
-        path = listOf(
-            RoutePoint(53.3441, -6.2560),
-            RoutePoint(53.3446, -6.2594),
-            RoutePoint(53.3472, -6.2592),
-            RoutePoint(53.3498, -6.2603)
-        ),
-        distanceKm = 0.9f,
-        minutes = 11,
-        score = 54,
-        quietScore = 54,
-        shortScore = 100,
-        confidenceScore = 90
-    ),
-    freshness = DataFreshness(crowdsMeasuredMinutesAgo = 4, worksEstimated = true)
-)
 
 data class SavedPlace(
     val id: Long = 0,

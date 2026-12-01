@@ -73,9 +73,6 @@
     <string name="day_fri">Aoine</string>
     <string name="day_sat">Sath</string>
     <string name="day_sun">Domh</string>
-    <string name="route_home_to_work">Baile go hObair</string>
-    <string name="route_park_loop">Timpeallán na Páirce</string>
-    <string name="route_college_to_library">Coláiste go Leabharlann</string>
     <string name="score_format">Scór %d</string>
     <string name="walk_route_format">%1$s go %2$s</string>
 
@@ -133,25 +130,22 @@
     <string name="route_error_network">Gan nasc. Seiceáil do cheangal idirlín agus bain triail eile as.</string>
     <string name="route_error_bad_key">Níl na bealaí socraithe i gceart: diúltaíodh don eochair Maps.</string>
     <string name="route_error_quota">An iomarca iarratas faoi láthair. Bain triail eile as i gceann nóiméid.</string>
+    <string name="route_error_no_key">Níl bealaí ar fáil: níl eochair Maps sa tógáil seo.</string>
     <string name="route_compare_legend_quiet">Ciúin (líne sholadach)</string>
     <string name="route_compare_legend_shortest">An bealach is giorra (líne bhriste)</string>
-    <string name="route_compare_why_title">Cén fáth an bealach seo</string>
-    <string name="route_reason_avoids_works">Limistéir oibreacha seachanta: %1$d</string>
-    <string name="route_reason_quieter">%1$d%% níos ciúine ná an bealach is giorra</string>
-    <string name="route_reason_away_main_roads">Ar shiúl ó phríomhbhóithre torannacha</string>
-    <string name="route_compare_freshness">%1$s, %2$s</string>
-    <string name="route_compare_freshness_crowds">Slua: tomhaiste %1$d nóim ó shin</string>
-    <string name="route_compare_freshness_works_estimated">Oibreacha: measta</string>
-    <string name="route_compare_freshness_works_confirmed">Oibreacha: deimhnithe</string>
     <string name="route_compare_loading">Ag lorg bealaí…</string>
     <string name="route_compare_empty">Níor aimsíodh bealach</string>
     <string name="route_compare_error">Níorbh fhéidir bealaí a luchtú</string>
     <string name="route_compare_retry">Bain triail eile as</string>
-    <string name="quiet_score_badge">Ciúin %1$d · +%2$d nóim</string>
-    <string name="short_score_badge">Mear %1$d</string>
-    <string name="confidence_score_badge">Muag %1$d%%</string>
-    <string name="constraint_failure_no_lit">Gan bealach soilsithe laistigh den teorainn. Bain triail as teorainn níos airde.</string>
-    <string name="constraint_failure_cap_exceeded">Gan bealach níos ciúine laistigh de do theorainn.</string>
+    <string name="quiet_score_badge">Ciúin %1$d · %2$+d nóim</string>
+    <string name="short_score_badge">Gearr %1$d</string>
+    <string name="confidence_score_badge">Muinín %1$d%%</string>
+    <string name="quiet_score_only">Ciúin %1$d</string>
+    <string name="notice_no_quieter">Gan bealach níos ciúine laistigh d\'Am breise ceadaithe. Ardaigh é le breathnú níos faide.</string>
+    <string name="notice_no_lit">Gan bealach soilsithe laistigh d\'Am breise ceadaithe. Ardaigh é nó múch Sráideanna soilsithe.</string>
+    <string name="notice_no_step_free">Gan bealach gan chéimeanna laistigh d\'Am breise ceadaithe. Ardaigh é nó múch Seachain céimeanna.</string>
+    <string name="notice_no_lit_step_free">Níl aon bhealach laistigh d\'Am breise ceadaithe soilsithe agus gan chéimeanna. Ardaigh é nó múch Sráideanna soilsithe nó Seachain céimeanna.</string>
+    <string name="notice_unscored">Níl scóir chiúnais ar fáil faoi láthair, mar sin ní thaispeántar ach an bealach siúil is giorra.</string>
 
     <string name="friends_title">Cairde &amp; Iarratais</string>
     <string name="no_friends_yet">Gan cairde curtha leis fós</string>
@@ -179,7 +173,7 @@
     <string name="requested_label">Iarrtha</string>
     <string name="guest_community_guard">Logáil isteach chun ceangal le cairde, bealaí a roinnt, agus gníomhaíocht an phobail a fheiceáil.</string>
     <string name="sign_in_button">Logáil isteach</string>
-    <string name="feed_title">Gníomhaíocht Cairde</string>
+    <string name="feed_title">Gníomhaíocht cairde</string>
     <string name="no_feed_items">Gan gníomhaíocht cairde fós</string>
     <string name="share_walk_button">Roinn siúlóid le cairde</string>
     <string name="walk_shared_success">Siúlóid roinnte le cairde!</string>

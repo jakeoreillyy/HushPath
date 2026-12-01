@@ -1,350 +1,205 @@
 package ie.hushpath.backend.scoring
 
-import ie.hushpath.backend.ingest.MetEireannWarning
+import ie.hushpath.backend.geo.metersBetween
+import ie.hushpath.backend.scoring.ScoringSettings.AVERAGE_SHARE
+import ie.hushpath.backend.scoring.ScoringSettings.ENDPOINT_EXEMPT_M
+import ie.hushpath.backend.scoring.ScoringSettings.SAMPLE_SPACING_M
+import ie.hushpath.backend.scoring.ScoringSettings.WORST_STRETCH_M
+import java.time.ZonedDateTime
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
-import kotlin.math.*
 
-@Serializable
-data class PointDto(val lat: Double, val lng: Double)
-
+/** A walking route the app got from its routing provider, to be scored. */
 @Serializable
 data class CandidateRouteInput(
     val id: String,
     val path: List<PointDto>,
-    val distanceKm: Float,
-    val durationMinutes: Int,
-    val stepsInstructions: List<String> = emptyList()
+    val distanceMeters: Double,
+    val durationSeconds: Double
 )
 
 @Serializable
 data class ScoredRouteDto(
     val id: String,
-    val path: List<PointDto>,
-    val distanceKm: Float,
-    val durationMinutes: Int,
-    val quietScore: Int,
+    val distanceMeters: Double,
+    val durationSeconds: Double,
+    /** Out of 100, or null when no data covers this route. */
+    val quietScore: Int?,
+    /** 100 × the shortest route's length ÷ this route's length. */
     val shortScore: Int,
-    val confidenceScore: Int,
-    val airQualityScore: Int = 85,
+    /** How much of the scoring weight had data, out of 100. */
+    val confidence: Int,
+    /** Minutes more than the shortest route (less than zero when it is faster). */
     val extraMinutes: Int,
     val isShortest: Boolean,
-    val isRecommendedQuiet: Boolean
+    val isRecommended: Boolean,
+    /** Only for routes the server worked out itself: the app has the paths of the ones it sent. */
+    val path: List<PointDto>? = null
 )
 
+/** Why the answer is not the usual choice of routes. Each names the setting behind it, so the app can say so. */
 @Serializable
-data class RouteComparisonResult(
-    val quiet: ScoredRouteDto?,
-    val shortest: ScoredRouteDto,
-    val constraintFailure: String? = null,
-    val weatherWarning: MetEireannWarning? = null
+enum class RouteNotice {
+    /** The detour cap left only the shortest route. */
+    NO_QUIETER_ROUTE_WITHIN_CAP,
+    NO_LIT_ROUTE_WITHIN_CAP,
+    NO_STEP_FREE_ROUTE_WITHIN_CAP,
+    /** Some routes are lit and some step-free, but none within the cap is both. */
+    NO_LIT_STEP_FREE_ROUTE_WITHIN_CAP
+}
+
+@Serializable
+data class RouteComparisonDto(
+    /**
+     * Every route within the cap that passes the filters, best first. When a filter leaves none, just the shortest route
+     * (scored as usual) with a [notice] naming the filter.
+     */
+    val routes: List<ScoredRouteDto>,
+    val notice: RouteNotice? = null,
+    val detourCap: Double,
+    val onlyLit: Boolean,
+    val avoidSteps: Boolean
+)
+
+data class RoutePreferences(
+    val detourCap: Double,
+    val onlyLit: Boolean = false,
+    val avoidSteps: Boolean = false,
+    val preferParks: Boolean = false,
+    val avoidBusy: Boolean = false
 )
 
 object RouteScoringEngine {
 
-    private const val SAMPLE_INTERVAL_METERS = 25.0
-    private const val WORST_STRETCH_WINDOW_METERS = 200.0
+    private val worstStretchSamples = (WORST_STRETCH_M / SAMPLE_SPACING_M).roundToInt() + 1
 
-    fun compareAndScore(
+    /**
+     * Scores the candidates and ranks them, quietest first. Returns null when no route that passes the cap and the
+     * filters has any data along it, as there is then nothing honest to rank them by.
+     *
+     * The cap and the filters are hard limits applied before scoring. The baseline is the shortest candidate: a
+     * route may be at most [RoutePreferences.detourCap] times its length and its time. At a cap of 1 only the
+     * shortest route is allowed.
+     */
+    fun compare(
         candidates: List<CandidateRouteInput>,
-        detourCap: Float,
-        onlyLit: Boolean = false,
-        avoidSteps: Boolean = false,
-        currentHour: Int = 12,
-        currentTimeEpochMs: Long = System.currentTimeMillis(),
-        isTrafficFeedLive: Boolean = true,
-        isCrowdFeedLive: Boolean = true,
-        rainMmPerHour: Double = 0.0,
-        windKmh: Int = 15,
-        weatherWarning: MetEireannWarning? = null,
-        segmentLookup: (PointDto) -> StreetSegment = ::mockSegmentLookup
-    ): RouteComparisonResult {
-        require(candidates.isNotEmpty()) { "At least one candidate route is required" }
+        prefs: RoutePreferences,
+        source: SignalSource,
+        time: ZonedDateTime
+    ): RouteComparisonDto? {
+        require(candidates.isNotEmpty()) { "At least one candidate route is needed" }
 
-        val shortest = candidates.minWith(compareBy({ it.durationMinutes }, { it.distanceKm }))
-        val baselineTime = shortest.durationMinutes
-        val baselineDist = shortest.distanceKm
+        val shortest = candidates.minWith(compareBy({ it.distanceMeters }, { it.durationSeconds }))
+        val withinCap = candidates.filter { it === shortest || withinCap(it, shortest, prefs.detourCap) }
 
-        val maxAllowedTime = baselineTime * max(1.0f, detourCap)
-        val maxAllowedDist = baselineDist * max(1.0f, detourCap)
+        val sampled = withinCap.map { route ->
+            val samples = samplePath(route.path)
+            route to samples.map { source.at(it, time) }
+        }
+        val allowed = sampled.filter { (_, inputs) -> passesLit(inputs, prefs) && passesSteps(inputs, prefs) }
 
-        // Calculate dynamic confidence score based on live feeds availability
-        val confidence = when {
-            isTrafficFeedLive && isCrowdFeedLive -> 90
-            isTrafficFeedLive || isCrowdFeedLive -> 75
-            else -> 60
+        fun answer(routes: List<ScoredRouteDto>, notice: RouteNotice?) =
+            RouteComparisonDto(routes, notice, prefs.detourCap, prefs.onlyLit, prefs.avoidSteps)
+
+        // Every route within the cap fails a filter. The shortest is still shown with its real scores, and the notice
+        // names the filter that left nothing better, so the walker sees what the walk is like and why.
+        if (allowed.isEmpty()) {
+            val fallback = scoreRoutes(sampled.filter { it.first === shortest }, shortest, prefs)
+            if (fallback.none { it.quietScore != null }) return null
+            return answer(listOf(fallback.single().copy(isRecommended = true)), blockingFilter(sampled, prefs))
         }
 
-        // Process each candidate route
-        val processedRoutes = mutableListOf<Pair<CandidateRouteInput, ScoredRouteDetails>>()
-        var litFilterFailedCount = 0
-        var stepsFilterFailedCount = 0
-        var capExceededCount = 0
+        val scored = scoreRoutes(allowed, shortest, prefs)
+        if (scored.none { it.quietScore != null }) return null
 
-        for (candidate in candidates) {
-            val samples = samplePath(candidate.path)
-            val segments = samples.map(segmentLookup)
-
-            if (onlyLit && segments.any { !it.isLit }) {
-                litFilterFailedCount++
-                continue
-            }
-
-            if (avoidSteps && segments.any { it.hasSteps }) {
-                stepsFilterFailedCount++
-                continue
-            }
-
-            val isShortestRoute = candidate.id == shortest.id
-            if (!isShortestRoute && (candidate.durationMinutes > maxAllowedTime || candidate.distanceKm > maxAllowedDist)) {
-                capExceededCount++
-                continue
-            }
-
-            val scoreDetails = calculateQuietAndAirScore(
-                samples = samples,
-                segments = segments,
-                currentHour = currentHour,
-                currentTimeEpochMs = currentTimeEpochMs,
-                isTrafficFeedLive = isTrafficFeedLive,
-                isCrowdFeedLive = isCrowdFeedLive,
-                rainMmPerHour = rainMmPerHour,
-                windKmh = windKmh,
-                weatherWarning = weatherWarning
-            )
-
-            val shortScore = ((baselineDist / candidate.distanceKm.coerceAtLeast(0.01f)) * 100).roundToInt().coerceIn(0, 100)
-
-            processedRoutes.add(
-                candidate to ScoredRouteDetails(
-                    quietScore = scoreDetails.first,
-                    airQualityScore = scoreDetails.second,
-                    shortScore = shortScore,
-                    confidenceScore = confidence,
-                    extraMinutes = max(0, candidate.durationMinutes - baselineTime),
-                    isShortest = isShortestRoute
-                )
-            )
-        }
-
-        // Handle case where filters or cap filtered out all routes
-        if (processedRoutes.isEmpty()) {
-            val failureReason = when {
-                onlyLit && litFilterFailedCount > 0 -> "NO_LIT_ROUTE_WITHIN_CAP"
-                avoidSteps && stepsFilterFailedCount > 0 -> "NO_STEP_FREE_ROUTE_WITHIN_CAP"
-                capExceededCount > 0 -> "CAP_EXCEEDED"
-                else -> "NO_ROUTE_SATISFIES_CONSTRAINTS"
-            }
-
-            val defaultShortestSamples = samplePath(shortest.path)
-            val defaultShortestSegments = defaultShortestSamples.map(segmentLookup)
-            val defaultScores = calculateQuietAndAirScore(
-                samples = defaultShortestSamples,
-                segments = defaultShortestSegments,
-                currentHour = currentHour,
-                currentTimeEpochMs = currentTimeEpochMs,
-                isTrafficFeedLive = isTrafficFeedLive,
-                isCrowdFeedLive = isCrowdFeedLive,
-                rainMmPerHour = rainMmPerHour,
-                windKmh = windKmh,
-                weatherWarning = weatherWarning
-            )
-
-            val shortestDto = ScoredRouteDto(
-                id = shortest.id,
-                path = shortest.path,
-                distanceKm = shortest.distanceKm,
-                durationMinutes = shortest.durationMinutes,
-                quietScore = defaultScores.first,
-                shortScore = 100,
-                confidenceScore = confidence,
-                airQualityScore = defaultScores.second,
-                extraMinutes = 0,
-                isShortest = true,
-                isRecommendedQuiet = false
-            )
-
-            return RouteComparisonResult(
-                quiet = null,
-                shortest = shortestDto,
-                constraintFailure = failureReason,
-                weatherWarning = weatherWarning
-            )
-        }
-
-        val defaultShortestScores = calculateQuietAndAirScore(
-            samples = samplePath(shortest.path),
-            segments = samplePath(shortest.path).map(segmentLookup),
-            currentHour = currentHour,
-            currentTimeEpochMs = currentTimeEpochMs,
-            isTrafficFeedLive = isTrafficFeedLive,
-            isCrowdFeedLive = isCrowdFeedLive,
-            rainMmPerHour = rainMmPerHour,
-            windKmh = windKmh,
-            weatherWarning = weatherWarning
+        val ranked = scored.sortedWith(
+            compareByDescending<ScoredRouteDto> { it.quietScore ?: -1 }.thenBy { it.durationSeconds }.thenBy { it.distanceMeters }
         )
-
-        val shortestScored = processedRoutes.firstOrNull { it.first.id == shortest.id }
-            ?: (shortest to ScoredRouteDetails(
-                quietScore = defaultShortestScores.first,
-                airQualityScore = defaultShortestScores.second,
-                shortScore = 100,
-                confidenceScore = confidence,
-                extraMinutes = 0,
-                isShortest = true
-            ))
-
-        val bestQuiet = processedRoutes
-            .maxWithOrNull(compareBy({ it.second.quietScore }, { -it.first.durationMinutes }, { -it.first.distanceKm }))
-            ?.first
-
-        val quietDto = bestQuiet?.let { quietCandidate ->
-            val details = processedRoutes.first { it.first.id == quietCandidate.id }.second
-            ScoredRouteDto(
-                id = quietCandidate.id,
-                path = quietCandidate.path,
-                distanceKm = quietCandidate.distanceKm,
-                durationMinutes = quietCandidate.durationMinutes,
-                quietScore = details.quietScore,
-                shortScore = details.shortScore,
-                confidenceScore = details.confidenceScore,
-                airQualityScore = details.airQualityScore,
-                extraMinutes = details.extraMinutes,
-                isShortest = details.isShortest,
-                isRecommendedQuiet = true
-            )
-        }
-
-        val shortestDto = ScoredRouteDto(
-            id = shortestScored.first.id,
-            path = shortestScored.first.path,
-            distanceKm = shortestScored.first.distanceKm,
-            durationMinutes = shortestScored.first.durationMinutes,
-            quietScore = shortestScored.second.quietScore,
-            shortScore = 100,
-            confidenceScore = shortestScored.second.confidenceScore,
-            airQualityScore = shortestScored.second.airQualityScore,
-            extraMinutes = 0,
-            isShortest = true,
-            isRecommendedQuiet = quietDto?.id == shortestScored.first.id
-        )
-
-        return RouteComparisonResult(
-            quiet = quietDto,
-            shortest = shortestDto,
-            constraintFailure = if (processedRoutes.size == 1 && candidates.size > 1) "NO_QUIETER_ROUTE_WITHIN_LIMIT" else null,
-            weatherWarning = weatherWarning
-        )
+        val routes = listOf(ranked.first().copy(isRecommended = true)) + ranked.drop(1)
+        val onlyShortestFits = withinCap.size == 1 && candidates.size > 1
+        return answer(routes, if (onlyShortestFits) RouteNotice.NO_QUIETER_ROUTE_WITHIN_CAP else null)
     }
 
-    internal fun samplePath(path: List<PointDto>): List<PointDto> {
-        if (path.isEmpty()) return emptyList()
-        if (path.size == 1) return path
+    private fun scoreRoutes(
+        routes: List<Pair<CandidateRouteInput, List<PointInputs>>>,
+        shortest: CandidateRouteInput,
+        prefs: RoutePreferences
+    ): List<ScoredRouteDto> {
+        val weights = SampleScoring.weights(prefs.preferParks, prefs.avoidBusy)
+        return routes.map { (route, inputs) ->
+            val samples = inputs.map { SampleScoring.score(it, weights) }
+            val quiet = routeScore(samples.mapNotNull { it.score })
+            ScoredRouteDto(
+                id = route.id,
+                distanceMeters = route.distanceMeters,
+                durationSeconds = route.durationSeconds,
+                quietScore = quiet?.roundToInt(),
+                shortScore = (100 * shortest.distanceMeters / route.distanceMeters).roundToInt().coerceAtMost(100),
+                confidence = (100 * samples.map { it.coverage }.average() * if (prefs.onlyLit) knownLightingShare(inputs) else 1.0).roundToInt(),
+                extraMinutes = ((route.durationSeconds - shortest.durationSeconds) / 60).roundToInt(),
+                isShortest = route === shortest,
+                isRecommended = false
+            )
+        }
+    }
 
-        val samples = mutableListOf<PointDto>()
-        samples.add(path.first())
+    private fun withinCap(route: CandidateRouteInput, shortest: CandidateRouteInput, cap: Double): Boolean =
+        cap > 1.0 &&
+            route.distanceMeters <= shortest.distanceMeters * cap &&
+            route.durationSeconds <= shortest.durationSeconds * cap
 
-        var accumulatedMeters = 0.0
-        var prevPoint = path.first()
+    // Only a spot tagged unlit rules a route out, apart from those at the very start and end, which can't be avoided.
+    // Lighting is patchily mapped (over half of Dublin's streets say nothing), so a spot with no data is allowed,
+    // and the route's confidence falls by the share of spots that have none.
+    private fun passesLit(inputs: List<PointInputs>, prefs: RoutePreferences): Boolean {
+        if (!prefs.onlyLit) return true
+        val forced = minOf((ENDPOINT_EXEMPT_M / SAMPLE_SPACING_M).roundToInt(), inputs.size / 3)
+        return inputs.withIndex().none { (index, spot) -> spot.lit == false && index >= forced && index < inputs.size - forced }
+    }
 
-        for (i in 1 until path.size) {
-            val currPoint = path[i]
-            val dist = metersBetween(prevPoint, currPoint)
-            if (dist <= 0) continue
+    private fun knownLightingShare(inputs: List<PointInputs>) = inputs.count { it.lit != null }.toDouble() / inputs.size
 
-            accumulatedMeters += dist
-            while (accumulatedMeters >= SAMPLE_INTERVAL_METERS) {
-                samples.add(currPoint)
-                accumulatedMeters -= SAMPLE_INTERVAL_METERS
+    private fun passesSteps(inputs: List<PointInputs>, prefs: RoutePreferences) = !prefs.avoidSteps || inputs.none { it.steps == true }
+
+    private fun blockingFilter(sampled: List<Pair<CandidateRouteInput, List<PointInputs>>>, prefs: RoutePreferences): RouteNotice {
+        val anyLit = sampled.any { passesLit(it.second, prefs) }
+        val anyStepFree = sampled.any { passesSteps(it.second, prefs) }
+        return when {
+            prefs.onlyLit && !anyLit -> RouteNotice.NO_LIT_ROUTE_WITHIN_CAP
+            prefs.avoidSteps && !anyStepFree -> RouteNotice.NO_STEP_FREE_ROUTE_WITHIN_CAP
+            else -> RouteNotice.NO_LIT_STEP_FREE_ROUTE_WITHIN_CAP
+        }
+    }
+
+    /** 70% the average of the scored samples and 30% the worst 200 m of them. Null when none has data. */
+    internal fun routeScore(scores: List<Double>): Double? {
+        if (scores.isEmpty()) return null
+        val worst = if (scores.size <= worstStretchSamples) {
+            scores.average()
+        } else {
+            scores.windowed(worstStretchSamples).minOf { it.average() }
+        }
+        return AVERAGE_SHARE * scores.average() + (1 - AVERAGE_SHARE) * worst
+    }
+
+    /** Points every [spacing] metres along [path], starting at its first point and ending at its last. */
+    internal fun samplePath(path: List<PointDto>, spacing: Double = SAMPLE_SPACING_M): List<PointDto> {
+        if (path.size < 2) return path
+        val samples = mutableListOf(path.first())
+        var toNext = spacing
+        for ((a, b) in path.zipWithNext()) {
+            val leg = metersBetween(a, b)
+            var along = 0.0
+            while (leg - along >= toNext) {
+                along += toNext
+                val f = along / leg
+                samples += PointDto(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f)
+                toNext = spacing
             }
-            prevPoint = currPoint
+            toNext -= leg - along
         }
-
-        if (samples.last() != path.last()) {
-            samples.add(path.last())
-        }
-
+        if (samples.last() != path.last()) samples += path.last()
         return samples
     }
 
-    internal fun calculateQuietAndAirScore(
-        samples: List<PointDto> = emptyList(),
-        segments: List<StreetSegment>,
-        currentHour: Int = 12,
-        currentTimeEpochMs: Long = System.currentTimeMillis(),
-        isTrafficFeedLive: Boolean = true,
-        isCrowdFeedLive: Boolean = true,
-        rainMmPerHour: Double = 0.0,
-        windKmh: Int = 15,
-        weatherWarning: MetEireannWarning? = null
-    ): Pair<Int, Int> {
-        if (segments.isEmpty()) return 50 to 85
-
-        val penaltyResults = segments.mapIndexed { idx, segment ->
-            val point = samples.getOrNull(idx) ?: PointDto(53.3498, -6.2603)
-            SegmentNoiseModel.calculatePenalty(
-                segment = segment,
-                point = point,
-                currentHour = currentHour,
-                currentTimeEpochMs = currentTimeEpochMs,
-                isLiveTrafficAvailable = isTrafficFeedLive,
-                isCrowdFeedAvailable = isCrowdFeedLive,
-                rainMmPerHour = rainMmPerHour,
-                windKmh = windKmh,
-                weatherWarning = weatherWarning
-            )
-        }
-
-        val scores = penaltyResults.map { it.score }
-        val airScores = penaltyResults.map { it.airQualitySubScore }
-
-        val meanScore = scores.average()
-        val meanAirScore = airScores.average().roundToInt().coerceIn(0, 100)
-
-        // Calculate worst 200m stretch score
-        val windowSize = max(1, ceil(WORST_STRETCH_WINDOW_METERS / SAMPLE_INTERVAL_METERS).toInt())
-        val worstStretchScore: Double = if (scores.size >= windowSize) {
-            var minWindowAvg = Double.MAX_VALUE
-            for (i in 0..scores.size - windowSize) {
-                val windowAvg = scores.subList(i, i + windowSize).average()
-                if (windowAvg < minWindowAvg) {
-                    minWindowAvg = windowAvg
-                }
-            }
-            minWindowAvg
-        } else {
-            scores.average()
-        }
-
-        val quietScore = (0.7 * meanScore + 0.3 * worstStretchScore).roundToInt().coerceIn(0, 100)
-        return quietScore to meanAirScore
-    }
-
-    internal fun metersBetween(a: PointDto, b: PointDto): Double {
-        val latMid = Math.toRadians((a.lat + b.lat) / 2.0)
-        val dLat = Math.toRadians(b.lat - a.lat)
-        val dLng = Math.toRadians(b.lng - a.lng)
-        val x = dLng * cos(latMid)
-        val y = dLat
-        return sqrt(x * x + y * y) * 6_371_000.0
-    }
-
-    private fun mockSegmentLookup(point: PointDto): StreetSegment {
-        val isGreen = point.lat > 53.345 && point.lng < -6.255
-        return StreetSegment(
-            id = "seg_${point.lat}_${point.lng}",
-            roadClass = if (isGreen) "footway" else "residential",
-            isLit = true,
-            hasSteps = false,
-            isNearGreenSpace = isGreen
-        )
-    }
-
-    private data class ScoredRouteDetails(
-        val quietScore: Int,
-        val airQualityScore: Int,
-        val shortScore: Int,
-        val confidenceScore: Int,
-        val extraMinutes: Int,
-        val isShortest: Boolean
-    )
 }

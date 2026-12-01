@@ -59,6 +59,7 @@ private fun Exception.toFailure() = when (this) {
     is RouteException.Network -> RouteFailure.NETWORK
     is RouteException.BadKey -> RouteFailure.BAD_KEY
     is RouteException.QuotaExceeded -> RouteFailure.QUOTA
+    is RouteException.NoKey -> RouteFailure.NO_KEY
     else -> RouteFailure.OTHER
 }
 

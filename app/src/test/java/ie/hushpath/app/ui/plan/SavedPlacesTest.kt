@@ -2,14 +2,17 @@ package ie.hushpath.app.ui.plan
 
 import androidx.lifecycle.SavedStateHandle
 import ie.hushpath.app.core.Place
+import ie.hushpath.app.core.RouteComparison
 import ie.hushpath.app.core.RoutePoint
+import ie.hushpath.app.core.SampleRouteComparison
+import ie.hushpath.app.core.SensoryOption
 import ie.hushpath.app.data.db.SavedPlaceEntity
 import ie.hushpath.app.data.location.LocationProvider
 import ie.hushpath.app.data.location.Origin
 import ie.hushpath.app.data.places.MockPlaceSearch
 import ie.hushpath.app.data.places.ReverseGeocoder
 import ie.hushpath.app.data.repository.HushPathRepository
-import ie.hushpath.app.data.routing.MockRouteRepository
+import ie.hushpath.app.data.routing.RouteRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +28,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+
+// Answers every request with the same comparison; these tests are about saved places, not routes.
+private class FixedRouteRepository : RouteRepository {
+    override suspend fun compare(origin: RoutePoint, destination: RoutePoint, detour: Float, sensoryOptions: Set<SensoryOption>): RouteComparison =
+        SampleRouteComparison
+}
 
 private class FakeHushPathRepository : HushPathRepository() {
     private val placesFlow = MutableStateFlow<List<SavedPlaceEntity>>(emptyList())
@@ -76,7 +85,7 @@ class SavedPlacesTest {
         val viewModel = PlanViewModel(
             savedStateHandle = SavedStateHandle(),
             locationProvider = DummyLocationProvider(),
-            routeRepository = MockRouteRepository(),
+            routeRepository = FixedRouteRepository(),
             placeSearch = MockPlaceSearch(),
             reverseGeocoder = DummyReverseGeocoder(),
             repository = repo,
@@ -96,7 +105,7 @@ class SavedPlacesTest {
         val viewModel = PlanViewModel(
             savedStateHandle = SavedStateHandle(),
             locationProvider = DummyLocationProvider(),
-            routeRepository = MockRouteRepository(),
+            routeRepository = FixedRouteRepository(),
             placeSearch = MockPlaceSearch(),
             reverseGeocoder = DummyReverseGeocoder(),
             repository = repo,
@@ -117,7 +126,7 @@ class SavedPlacesTest {
         val viewModel = PlanViewModel(
             savedStateHandle = SavedStateHandle(),
             locationProvider = DummyLocationProvider(),
-            routeRepository = MockRouteRepository(),
+            routeRepository = FixedRouteRepository(),
             placeSearch = MockPlaceSearch(),
             reverseGeocoder = DummyReverseGeocoder(),
             repository = repo,

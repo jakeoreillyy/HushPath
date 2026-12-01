@@ -13,8 +13,8 @@ import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.upsert
 
 // The range the app's detour slider offers.
-private const val MIN_DETOUR = 1f
-private const val MAX_DETOUR = 2f
+internal const val MIN_DETOUR = 1f
+internal const val MAX_DETOUR = 2f
 
 fun Route.userRoutes() {
     authenticate("auth-jwt") {

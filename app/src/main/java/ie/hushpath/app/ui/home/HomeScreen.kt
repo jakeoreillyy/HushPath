@@ -161,7 +161,7 @@ fun HomeScreen(
     val routeState by viewModel.compareState.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
 
-    val locationAccess = OriginLookupEffect(origin = origin, onLookUp = viewModel::refreshOrigin)
+    val locationAccess = rememberLocationAccess(origin = origin, onLookUp = viewModel::refreshOrigin)
 
     HomeContent(
         uiState = uiState,

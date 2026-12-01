@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 data class WalkSummary(
     val distanceKm: Float,
     val durationMinutes: Int,
-    val score: Int,
+    val score: Int?,
     val sensoryTags: String,
     val steps: Int
 )
