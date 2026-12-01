@@ -39,6 +39,7 @@ fun FriendsScreen(
         onMessageShown = viewModel::messageShown,
         onSendRequest = viewModel::sendRequest,
         onAcceptRequest = viewModel::acceptRequest,
+        onRemoveFriend = viewModel::removeFriend,
         onRetry = viewModel::loadFriends,
         onNavigateToLogin = onNavigateToLogin
     )
@@ -51,25 +52,47 @@ fun FriendsContent(
     onMessageShown: () -> Unit,
     onSendRequest: (String) -> Unit,
     onAcceptRequest: (String) -> Unit,
+    onRemoveFriend: (String) -> Unit,
     onRetry: () -> Unit,
     onNavigateToLogin: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    // The friend the user is being asked to confirm unfriending.
+    var friendToRemove by remember { mutableStateOf<ClientFriendDto?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val sentText = stringResource(R.string.friend_request_sent)
     val acceptedText = stringResource(R.string.friend_request_accepted)
+    val removedText = stringResource(R.string.friend_removed)
     val resources = LocalResources.current
     LaunchedEffect(message) {
         val text = when (message) {
             null -> return@LaunchedEffect
             FriendsMessage.RequestSent -> sentText
             FriendsMessage.RequestAccepted -> acceptedText
+            FriendsMessage.FriendRemoved -> removedText
             is FriendsMessage.Failed -> resources.getString(message.messageRes ?: R.string.friend_action_failed)
         }
         // Clear after showing: clearing first would restart this effect and cancel the snackbar.
         snackbarHostState.showSnackbar(text)
         onMessageShown()
+    }
+
+    friendToRemove?.let { friend ->
+        AlertDialog(
+            onDismissRequest = { friendToRemove = null },
+            title = { Text(stringResource(R.string.unfriend_title, friend.username)) },
+            text = { Text(stringResource(R.string.unfriend_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRemoveFriend(friend.id)
+                    friendToRemove = null
+                }) { Text(stringResource(R.string.unfriend_button)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { friendToRemove = null }) { Text(stringResource(R.string.cancel_button)) }
+            }
+        )
     }
 
     Surface(
@@ -155,7 +178,8 @@ fun FriendsContent(
                             items(state.pendingRequests) { request ->
                                 PendingRequestCard(
                                     friend = request,
-                                    onAccept = { onAcceptRequest(request.id) }
+                                    onAccept = { onAcceptRequest(request.id) },
+                                    onRemove = { onRemoveFriend(request.id) }
                                 )
                             }
                         }
@@ -180,7 +204,7 @@ fun FriendsContent(
                             }
                         } else {
                             items(state.acceptedFriends) { friend ->
-                                FriendCard(friend = friend)
+                                FriendCard(friend = friend, onUnfriend = { friendToRemove = friend })
                             }
                         }
                     }
@@ -239,8 +263,9 @@ private fun AddFriendHeader(
     }
 }
 
+// onRemove rejects an incoming request, or cancels one the user sent.
 @Composable
-private fun PendingRequestCard(friend: ClientFriendDto, onAccept: () -> Unit) {
+private fun PendingRequestCard(friend: ClientFriendDto, onAccept: () -> Unit, onRemove: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -258,15 +283,23 @@ private fun PendingRequestCard(friend: ClientFriendDto, onAccept: () -> Unit) {
                     Text(text = friend.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
-            if (friend.outgoing) {
-                Text(
-                    text = stringResource(R.string.requested_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            } else {
-                Button(onClick = onAccept, shape = RoundedCornerShape(8.dp)) {
-                    Text(stringResource(R.string.accept_button))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (friend.outgoing) {
+                    Text(
+                        text = stringResource(R.string.requested_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    TextButton(onClick = onRemove) {
+                        Text(stringResource(R.string.cancel_button))
+                    }
+                } else {
+                    TextButton(onClick = onRemove) {
+                        Text(stringResource(R.string.reject_button))
+                    }
+                    Button(onClick = onAccept, shape = RoundedCornerShape(8.dp)) {
+                        Text(stringResource(R.string.accept_button))
+                    }
                 }
             }
         }
@@ -274,7 +307,7 @@ private fun PendingRequestCard(friend: ClientFriendDto, onAccept: () -> Unit) {
 }
 
 @Composable
-private fun FriendCard(friend: ClientFriendDto) {
+private fun FriendCard(friend: ClientFriendDto, onUnfriend: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -295,9 +328,12 @@ private fun FriendCard(friend: ClientFriendDto) {
                     fontWeight = FontWeight.Bold
                 )
             }
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(text = friend.username, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
                 Text(text = friend.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onUnfriend) {
+                Text(stringResource(R.string.unfriend_button), color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -336,6 +372,7 @@ fun FriendsScreenPreview() {
             onMessageShown = {},
             onSendRequest = {},
             onAcceptRequest = {},
+            onRemoveFriend = {},
             onRetry = {},
             onNavigateToLogin = {}
         )
@@ -351,6 +388,7 @@ fun FriendsScreenGuestPreview() {
             onMessageShown = {},
             onSendRequest = {},
             onAcceptRequest = {},
+            onRemoveFriend = {},
             onRetry = {},
             onNavigateToLogin = {}
         )

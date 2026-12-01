@@ -217,6 +217,33 @@ class HushPathApiClient(
         }
     }
 
+    // Rejects an incoming request, or removes a friend: the server drops the pair's row either way.
+    suspend fun removeFriend(friendId: String): ClientApiResponse<String> {
+        return safeRequest {
+            client.delete("$baseUrl/friends/${friendId.encodeURLPathPart()}") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    // Deletes one of the user's own walks, for them and for every friend who could see it.
+    suspend fun deleteWalk(walkId: Long): ClientApiResponse<String> {
+        return safeRequest {
+            client.delete("$baseUrl/walks/$walkId") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    // Hides a friend's walk from the user's own feed only.
+    suspend fun rejectWalk(walkId: Long): ClientApiResponse<String> {
+        return safeRequest {
+            client.post("$baseUrl/walks/$walkId/reject") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
     suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<String> {
         return safeRequest {
             client.post("$baseUrl/walks/share") {

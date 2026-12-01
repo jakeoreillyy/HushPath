@@ -19,6 +19,11 @@ private const val DEFAULT_H2_URL = "jdbc:h2:file:./h2db/hushpath;DB_CLOSE_DELAY=
 private const val MAX_POOL_SIZE = 5
 private const val MIN_IDLE = 1
 
+// A hosted pooler closes connections that sit idle, so a pooled one can be dead by the next request. Retiring
+// connections early (Hikari already pings idle ones every 2 minutes by default) keeps the first request after a
+// quiet spell from failing.
+private const val MAX_LIFETIME_MS = 5 * 60 * 1000L
+
 internal data class DbConfig(val url: String) {
     // A Postgres database is changed only by the migrations in supabase/migrations, never by the server.
     val isPostgres: Boolean get() = url.startsWith("jdbc:postgresql:")
@@ -59,6 +64,7 @@ object DatabaseFactory {
             jdbcUrl = config.url
             maximumPoolSize = MAX_POOL_SIZE
             minimumIdle = MIN_IDLE
+            maxLifetime = MAX_LIFETIME_MS
         }))
     }
 
@@ -72,7 +78,7 @@ object DatabaseFactory {
         transaction(database) {
             if (!config.isPostgres) {
                 SchemaUtils.createMissingTablesAndColumns(
-                    UsersTable, FriendsTable, WalksTable, UserPreferencesTable, withLogs = false
+                    UsersTable, FriendsTable, WalksTable, HiddenWalksTable, UserPreferencesTable, withLogs = false
                 )
             }
         }

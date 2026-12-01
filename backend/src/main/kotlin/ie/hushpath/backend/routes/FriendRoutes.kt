@@ -11,6 +11,8 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.lowerCase
 import org.jetbrains.exposed.sql.or
@@ -123,6 +125,26 @@ fun Route.friendRoutes() {
                     call.respond(outcome.status, ApiResponse(true, data = outcome.message))
                 } else {
                     call.respond(outcome.status, ApiResponse<Unit>(false, error = outcome.message, code = outcome.name))
+                }
+            }
+
+            // One endpoint for rejecting an incoming request, cancelling one you sent, and unfriending:
+            // each removes the row between the two users, whichever way round and whatever its status.
+            delete("/{friendId}") {
+                val userId = call.userId
+                val friendId = call.parameters["friendId"].orEmpty()
+
+                val removed = dbQuery {
+                    FriendsTable.deleteWhere {
+                        ((FriendsTable.userId eq userId) and (FriendsTable.friendId eq friendId)) or
+                                ((FriendsTable.userId eq friendId) and (FriendsTable.friendId eq userId))
+                    }
+                }
+
+                if (removed > 0) {
+                    call.respond(HttpStatusCode.OK, ApiResponse(true, data = "Friend removed"))
+                } else {
+                    call.respond(HttpStatusCode.NotFound, ApiResponse<Unit>(false, error = "Friend not found", code = "FRIEND_NOT_FOUND"))
                 }
             }
 

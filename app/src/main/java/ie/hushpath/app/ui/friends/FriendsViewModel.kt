@@ -30,6 +30,8 @@ sealed interface FriendsUiState {
 sealed interface FriendsMessage {
     data object RequestSent : FriendsMessage
     data object RequestAccepted : FriendsMessage
+    // A request was rejected, or a friend removed.
+    data object FriendRemoved : FriendsMessage
     // messageRes is the translated explanation for the server's failure code, or null to show a generic message.
     data class Failed(@param:StringRes val messageRes: Int?) : FriendsMessage
 }
@@ -83,6 +85,10 @@ class FriendsViewModel(
 
     fun acceptRequest(friendId: String) =
         runAction(FriendsMessage.RequestAccepted) { apiClient.acceptFriendRequest(friendId) }
+
+    // Rejects an incoming request, or unfriends someone: the server treats both as removing the pair.
+    fun removeFriend(friendId: String) =
+        runAction(FriendsMessage.FriendRemoved) { apiClient.removeFriend(friendId) }
 
     fun messageShown() {
         _message.value = null
