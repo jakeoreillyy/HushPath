@@ -28,6 +28,8 @@ class WalkRoutesTest {
         DatabaseFactory.init()
         runBlocking {
             dbQuery {
+                ie.hushpath.backend.db.HiddenWalksTable.deleteAll()
+                ie.hushpath.backend.db.UserPreferencesTable.deleteAll()
                 WalksTable.deleteAll()
                 FriendsTable.deleteAll()
                 UsersTable.deleteAll()

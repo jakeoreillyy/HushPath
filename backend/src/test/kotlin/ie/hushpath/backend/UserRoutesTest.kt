@@ -39,6 +39,7 @@ class UserRoutesTest {
     private fun clearTables() {
         runBlocking {
             dbQuery {
+                ie.hushpath.backend.db.HiddenWalksTable.deleteAll()
                 UserPreferencesTable.deleteAll()
                 WalksTable.deleteAll()
                 FriendsTable.deleteAll()
