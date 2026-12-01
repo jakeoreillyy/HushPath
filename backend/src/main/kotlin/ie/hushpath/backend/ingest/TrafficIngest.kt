@@ -1,6 +1,9 @@
 package ie.hushpath.backend.ingest
 
 import ie.hushpath.backend.scoring.PointDto
+import io.ktor.client.call.body
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -14,7 +17,28 @@ data class LiveTrafficData(
 
 object TrafficIngest {
 
-    private const val TTL_MS = 10 * 60_000L // 10 min TTL
+    suspend fun getTrafficMultiplierLive(
+        segmentId: String,
+        point: PointDto,
+        currentHour: Int,
+        apiUrl: String? = System.getenv("TRAFFIC_API_URL"),
+        isLiveFeedAvailable: Boolean = true
+    ): LiveTrafficData {
+        val liveData = runCatching {
+            if (apiUrl.isNullOrBlank()) null
+            else {
+                HttpClientProvider.client.get(apiUrl) {
+                    parameter("segmentId", segmentId)
+                    parameter("lat", point.lat)
+                    parameter("lng", point.lng)
+                }.body<LiveTrafficData>()
+            }
+        }.getOrNull()
+
+        if (liveData != null) return liveData
+
+        return getTrafficMultiplier(segmentId, point, currentHour, isLiveFeedAvailable)
+    }
 
     fun getTrafficMultiplier(segmentId: String, point: PointDto, currentHour: Int, isLiveFeedAvailable: Boolean = true): LiveTrafficData {
         if (!isLiveFeedAvailable) {

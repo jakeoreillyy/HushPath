@@ -1,6 +1,5 @@
 package ie.hushpath.backend.db
 
-import org.jetbrains.exposed.sql.ReferenceOption
 import org.jetbrains.exposed.sql.Table
 
 // Column sizes, shared with the routes so they can reject longer input with a 400 instead of a database error.
@@ -21,22 +20,17 @@ object UsersTable : Table("users") {
 
 object FriendsTable : Table("friends") {
     val id = long("id").autoIncrement()
-    val userId = varchar("user_id", 128).references(UsersTable.id, onDelete = ReferenceOption.CASCADE)
-    val friendId = varchar("friend_id", 128).references(UsersTable.id, onDelete = ReferenceOption.CASCADE)
+    val userId = varchar("user_id", 128).references(UsersTable.id)
+    val friendId = varchar("friend_id", 128).references(UsersTable.id)
     val status = varchar("status", 32) // PENDING, ACCEPTED
     val createdAt = long("created_at")
 
     override val primaryKey = PrimaryKey(id)
-
-    init {
-        uniqueIndex(userId, friendId)
-        index(false, friendId)
-    }
 }
 
 object WalksTable : Table("walks") {
     val id = long("id").autoIncrement()
-    val userId = varchar("user_id", 128).references(UsersTable.id, onDelete = ReferenceOption.CASCADE)
+    val userId = varchar("user_id", 128).references(UsersTable.id)
     val destination = varchar("destination", MAX_DESTINATION_LENGTH)
     val distanceKm = float("distance_km")
     val durationMinutes = integer("duration_minutes")
@@ -44,22 +38,10 @@ object WalksTable : Table("walks") {
     val timestamp = long("timestamp")
 
     override val primaryKey = PrimaryKey(id)
-
-    init {
-        index(false, userId, timestamp)
-    }
-}
-
-// A friend's walk the user has rejected: it no longer shows in that user's feed (the walker's own copy is untouched).
-object HiddenWalksTable : Table("hidden_walks") {
-    val userId = varchar("user_id", 128).references(UsersTable.id, onDelete = ReferenceOption.CASCADE)
-    val walkId = long("walk_id").references(WalksTable.id, onDelete = ReferenceOption.CASCADE)
-
-    override val primaryKey = PrimaryKey(userId, walkId)
 }
 
 object UserPreferencesTable : Table("user_preferences") {
-    val userId = varchar("user_id", 128).references(UsersTable.id, onDelete = ReferenceOption.CASCADE)
+    val userId = varchar("user_id", 128).references(UsersTable.id)
     val avoidSteps = bool("avoid_steps").default(false)
     val litStreets = bool("lit_streets").default(false)
     val preferParks = bool("prefer_parks").default(false)
@@ -67,4 +49,11 @@ object UserPreferencesTable : Table("user_preferences") {
     val defaultDetour = float("default_detour").default(1.5f)
 
     override val primaryKey = PrimaryKey(userId)
+}
+
+object HiddenWalksTable : Table("hidden_walks") {
+    val userId = varchar("user_id", 128).references(UsersTable.id)
+    val walkId = long("walk_id").references(WalksTable.id)
+
+    override val primaryKey = PrimaryKey(userId, walkId)
 }

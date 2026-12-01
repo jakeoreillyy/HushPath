@@ -2,6 +2,8 @@ package ie.hushpath.backend.ingest
 
 import ie.hushpath.backend.scoring.PointDto
 import ie.hushpath.backend.scoring.RouteScoringEngine
+import io.ktor.client.call.body
+import io.ktor.client.request.get
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -34,6 +36,17 @@ object TicketmasterEventIngest {
         PointDto(53.3442, -6.2393) to "Bord Gáis Energy Theatre",
         PointDto(53.3352, -6.2284) to "Aviva Stadium"
     )
+
+    suspend fun fetchActiveEventsLive(apiUrl: String? = System.getenv("EVENTS_API_URL"), now: Long): List<DublinVenueEvent> {
+        val liveEvents = runCatching {
+            if (apiUrl.isNullOrBlank()) null
+            else {
+                HttpClientProvider.client.get(apiUrl).body<List<DublinVenueEvent>>()
+            }
+        }.getOrNull()
+
+        return liveEvents ?: mockSampleEvents(now)
+    }
 
     fun checkVenueProximityPenalty(
         point: PointDto,
