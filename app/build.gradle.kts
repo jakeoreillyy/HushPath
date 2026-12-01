@@ -45,12 +45,12 @@ android {
         // The same key is used for routing requests; it is empty when there is no real key.
         buildConfigField("String", "MAPS_API_KEY", "\"${if (hasMapsKey) mapsApiKey else ""}\"")
 
-        // The backend address. The default reaches the host machine from the Android emulator;
-        // a physical device needs API_BASE_URL in local.properties (e.g. http://192.168.1.20:8080).
+        // The backend address. The default needs `adb reverse tcp:8080 tcp:8080` (emulator or USB phone), because
+        // Android 17 blocks apps from local-network addresses like 10.0.2.2. Set API_BASE_URL to an https server instead.
         buildConfigField(
             "String",
             "API_BASE_URL",
-            "\"${localProperties.getProperty("API_BASE_URL", "http://10.0.2.2:8080")}\""
+            "\"${localProperties.getProperty("API_BASE_URL", "http://localhost:8080")}\""
         )
     }
 

@@ -18,6 +18,8 @@ testCore = "1.6.1"
 ktor = "3.0.3"
 exposed = "0.58.0"
 h2 = "2.3.232"
+postgresql = "42.7.15"
+hikaricp = "7.1.0"
 logback = "1.5.16"
 kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.11.0" # the version the Android libraries already resolve to
@@ -69,6 +71,8 @@ exposed-dao = { group = "org.jetbrains.exposed", name = "exposed-dao", version.r
 exposed-jdbc = { group = "org.jetbrains.exposed", name = "exposed-jdbc", version.ref = "exposed" }
 
 h2-database = { group = "com.h2database", name = "h2", version.ref = "h2" }
+postgresql = { group = "org.postgresql", name = "postgresql", version.ref = "postgresql" }
+hikaricp = { group = "com.zaxxer", name = "HikariCP", version.ref = "hikaricp" }
 logback = { group = "ch.qos.logback", name = "logback-classic", version.ref = "logback" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }

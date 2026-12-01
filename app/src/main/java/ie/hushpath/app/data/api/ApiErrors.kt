@@ -23,5 +23,7 @@ fun errorMessageRes(code: String?): Int? = when (code) {
     "ALREADY_SENT" -> R.string.friend_error_already_sent
     "INCOMING_PENDING" -> R.string.friend_error_incoming_pending
     "PENDING_NOT_FOUND" -> R.string.friend_error_pending_not_found
+    "FRIEND_NOT_FOUND" -> R.string.friend_error_friend_not_found
+    "WALK_NOT_FOUND" -> R.string.walk_error_not_found
     else -> null
 }

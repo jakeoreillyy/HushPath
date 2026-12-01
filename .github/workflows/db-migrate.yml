@@ -1,0 +1,34 @@
+name: DB migrations
+
+# Applies supabase/migrations to the hosted database once, when a change that touches them is merged to main.
+# Needs three repository secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD.
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**']
+
+# Two merges in a row queue up rather than migrating at the same time, and a running migration is never cancelled.
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+# The run can only read the code, not change anything
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.4.0 # Pinned, since new CLI releases have changed flag defaults; check the flags below when bumping
+      - run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+      # --include-all: a branch can merge after another branch's higher-numbered migration was applied, and
+      # without it that lower-numbered migration would never run. It can't fix two files sharing a number.
+      # --remote: the CLI pushes to a local Docker database unless told to use the linked project.
+      - run: supabase db push --remote --include-all --yes --password "$SUPABASE_DB_PASSWORD"

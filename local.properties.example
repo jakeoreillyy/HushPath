@@ -1,7 +1,32 @@
-# Google Maps API key, used for the map and for walking routes. Without a real key the app still
-# builds and shows sample routes instead of live ones.
+# Copy this file to local.properties (git-ignored, so your values never leave your machine) and fill it in.
+# The Android app and the backend both read it.
+
+# --- Android app ---
+
+# Google Maps API key, used for the map, place search and walking routes. Without a real key the app
+# still builds and shows sample routes instead of live ones (and the map stays blank).
 MAPS_API_KEY=<your-maps-api-key>
 
-# Backend address. The default (http://10.0.2.2:8080) reaches the host machine from the emulator;
-# a physical device needs your computer's LAN address (or http://localhost:8080 with `adb reverse tcp:8080 tcp:8080`).
-# API_BASE_URL=http://192.168.1.20:8080
+# Backend address. The default is http://localhost:8080, which works on the emulator and on a USB phone
+# once you forward the port to your computer (run this each time the device reconnects):
+#   adb reverse tcp:8080 tcp:8080
+# Android 17 blocks apps from reaching local-network addresses (10.0.2.2, 192.168.x.x), so use the
+# adb reverse route rather than a LAN IP. For a hosted server, set its https address instead:
+# API_BASE_URL=https://your-backend.example.com
+
+# --- Backend (only needed to run the server yourself) ---
+
+# Leave this out to use the local H2 file database (backend/h2db), which needs no setup.
+# Supabase: Connect -> Session pooler. The user, password and host are all in the one URL.
+# Percent-encode these characters in the password: % is %25, & is %26, + is %2B.
+# Your network must allow outbound port 5432 (some Wi-Fi blocks it; mobile data works).
+# The server never changes a Supabase schema itself: add a numbered file to supabase/migrations
+# (02_x.sql, 03_x.sql, ...) and it is applied when the change is merged to main. Two files must never
+# share a number, so check main and open pull requests for the next free one.
+# HUSHPATH_DB_URL=jdbc:postgresql://<pooler-host>:5432/postgres?user=postgres.<project-ref>&password=<database-password>&sslmode=require
+
+# Signs login tokens, at least 32 characters. If unset, a random one is made on every start and
+# everyone is logged out whenever the server restarts.
+# HUSHPATH_JWT_SECRET=<a-long-random-string>
+
+# Environment variables with the same names win over this file, which is how a host such as Render sets them.

@@ -71,7 +71,8 @@ data class ClientApiResponse<T>(
     val code: String? = null
 )
 
-// The server address comes from BuildConfig (set API_BASE_URL in local.properties to use a physical device).
+// The server address comes from BuildConfig: http://localhost:8080 by default (needs `adb reverse tcp:8080 tcp:8080`),
+// or API_BASE_URL in local.properties for a hosted server.
 // Tests pass a mock engine instead of the real network one.
 class HushPathApiClient(
     val baseUrl: String = BuildConfig.API_BASE_URL,
@@ -117,42 +118,27 @@ class HushPathApiClient(
     // `authenticated` is false for login and register, whose 401 means wrong credentials, not an expired session.
     private suspend inline fun <reified T> safeRequest(
         authenticated: Boolean = true,
-        crossinline call: suspend (String) -> HttpResponse
+        crossinline call: suspend () -> HttpResponse
     ): ClientApiResponse<T> {
         val sentToken = authToken
-        val urlsToTry = mutableListOf(baseUrl)
-        if (baseUrl.contains("10.0.2.2")) {
-            urlsToTry.add(baseUrl.replace("10.0.2.2", "127.0.0.1"))
-            urlsToTry.add(baseUrl.replace("10.0.2.2", "localhost"))
-        } else if (baseUrl.contains("127.0.0.1")) {
-            urlsToTry.add(baseUrl.replace("127.0.0.1", "10.0.2.2"))
-            urlsToTry.add(baseUrl.replace("127.0.0.1", "localhost"))
-        }
-
-        var lastResult: ClientApiResponse<T>? = null
-        for (url in urlsToTry.distinct()) {
-            try {
-                val response = call(url)
-                if (authenticated && response.status == HttpStatusCode.Unauthorized) {
-                    if (authToken == sentToken) authToken = null
-                    return ClientApiResponse(false, code = SESSION_EXPIRED)
-                }
-                val body = runCatching { response.body<ClientApiResponse<T>>() }.getOrNull()
-                if (body != null) {
-                    return body
-                }
-            } catch (e: Exception) {
-                currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
-                android.util.Log.e("HushPathApi", "Request failed for $url", e)
-                lastResult = ClientApiResponse(false)
+        // One request to the configured address. Retrying other addresses could send a register or share twice.
+        return try {
+            val response = call()
+            if (authenticated && response.status == HttpStatusCode.Unauthorized) {
+                if (authToken == sentToken) authToken = null
+                return ClientApiResponse(false, code = SESSION_EXPIRED)
             }
+            runCatching { response.body<ClientApiResponse<T>>() }.getOrNull() ?: ClientApiResponse(false)
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive() // let real cancellation through; a timeout is just a failed request
+            android.util.Log.e("HushPathApi", "Request failed for $baseUrl", e)
+            ClientApiResponse(false)
         }
-        return lastResult ?: ClientApiResponse(false)
     }
 
     suspend fun register(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        val response = safeRequest<ClientAuthResponse>(authenticated = false) { url ->
-            client.post("$url/auth/register") {
+        val response = safeRequest<ClientAuthResponse>(authenticated = false) {
+            client.post("$baseUrl/auth/register") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }
@@ -168,8 +154,8 @@ class HushPathApiClient(
     }
 
     suspend fun login(request: ClientAuthRequest): ClientApiResponse<ClientAuthResponse> {
-        val response = safeRequest<ClientAuthResponse>(authenticated = false) { url ->
-            client.post("$url/auth/login") {
+        val response = safeRequest<ClientAuthResponse>(authenticated = false) {
+            client.post("$baseUrl/auth/login") {
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }
@@ -185,16 +171,16 @@ class HushPathApiClient(
     }
 
     suspend fun getUserPreferences(): ClientApiResponse<ClientUserPreferencesDto> {
-        return safeRequest { url ->
-            client.get("$url/user/preferences") {
+        return safeRequest {
+            client.get("$baseUrl/user/preferences") {
                 authToken?.let { bearerAuth(it) }
             }
         }
     }
 
     suspend fun saveUserPreferences(preferences: ClientUserPreferencesDto): ClientApiResponse<ClientUserPreferencesDto> {
-        return safeRequest { url ->
-            client.put("$url/user/preferences") {
+        return safeRequest {
+            client.put("$baseUrl/user/preferences") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(preferences)
@@ -203,8 +189,8 @@ class HushPathApiClient(
     }
 
     suspend fun getFriends(): ClientApiResponse<List<ClientFriendDto>> {
-        return safeRequest { url ->
-            client.get("$url/friends") {
+        return safeRequest {
+            client.get("$baseUrl/friends") {
                 authToken?.let { bearerAuth(it) }
             }
         }
@@ -212,8 +198,8 @@ class HushPathApiClient(
 
     // The server replies with a text message in `data`, so these are typed String (Unit can't decode a JSON string).
     suspend fun sendFriendRequest(target: String): ClientApiResponse<String> {
-        return safeRequest { url ->
-            client.post("$url/friends/request") {
+        return safeRequest {
+            client.post("$baseUrl/friends/request") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(ClientFriendRequestDto(target))
@@ -222,8 +208,8 @@ class HushPathApiClient(
     }
 
     suspend fun acceptFriendRequest(friendId: String): ClientApiResponse<String> {
-        return safeRequest { url ->
-            client.post("$url/friends/accept") {
+        return safeRequest {
+            client.post("$baseUrl/friends/accept") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(ClientAcceptFriendDto(friendId))
@@ -231,9 +217,36 @@ class HushPathApiClient(
         }
     }
 
+    // Rejects an incoming request, or removes a friend: the server drops the pair's row either way.
+    suspend fun removeFriend(friendId: String): ClientApiResponse<String> {
+        return safeRequest {
+            client.delete("$baseUrl/friends/${friendId.encodeURLPathPart()}") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    // Deletes one of the user's own walks, for them and for every friend who could see it.
+    suspend fun deleteWalk(walkId: Long): ClientApiResponse<String> {
+        return safeRequest {
+            client.delete("$baseUrl/walks/$walkId") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    // Hides a friend's walk from the user's own feed only.
+    suspend fun rejectWalk(walkId: Long): ClientApiResponse<String> {
+        return safeRequest {
+            client.post("$baseUrl/walks/$walkId/reject") {
+                authToken?.let { bearerAuth(it) }
+            }
+        }
+    }
+
     suspend fun shareWalk(request: ClientShareWalkRequest): ClientApiResponse<String> {
-        return safeRequest { url ->
-            client.post("$url/walks/share") {
+        return safeRequest {
+            client.post("$baseUrl/walks/share") {
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(request)
@@ -242,8 +255,8 @@ class HushPathApiClient(
     }
 
     suspend fun getWalkFeed(): ClientApiResponse<List<ClientSharedWalkDto>> {
-        return safeRequest { url ->
-            client.get("$url/walks/feed") {
+        return safeRequest {
+            client.get("$baseUrl/walks/feed") {
                 authToken?.let { bearerAuth(it) }
             }
         }
