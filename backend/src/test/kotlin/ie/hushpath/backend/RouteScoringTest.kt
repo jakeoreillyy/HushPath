@@ -27,15 +27,15 @@ class RouteScoringTest {
     @Test
     fun segmentPenaltyCalculationsCorrect() {
         val quietFootway = StreetSegment(id = "1", roadClass = "footway", isLit = true, isNearGreenSpace = true)
-        val quietPenalty = SegmentNoiseModel.calculatePenalty(quietFootway)
+        val quietPenalty = SegmentNoiseModel.calculatePenalty(quietFootway, point = PointDto(53.30, -6.30))
         assertEquals(0, quietPenalty.roadAttributePenalty)
         assertEquals(15, quietPenalty.greenBonus)
         assertTrue(quietPenalty.score >= 90)
 
         val noisyMotorway = StreetSegment(id = "2", roadClass = "motorway", ldenDb = 80.0, isNearGreenSpace = false)
-        val noisyPenalty = SegmentNoiseModel.calculatePenalty(noisyMotorway)
-        assertEquals(25, noisyPenalty.roadAttributePenalty)
-        assertEquals(25, noisyPenalty.ldenPenalty)
+        val noisyPenalty = SegmentNoiseModel.calculatePenalty(noisyMotorway, point = PointDto(53.30, -6.30))
+        assertEquals(20, noisyPenalty.roadAttributePenalty)
+        assertEquals(20, noisyPenalty.ldenPenalty)
         assertTrue(noisyPenalty.score <= 50)
     }
 

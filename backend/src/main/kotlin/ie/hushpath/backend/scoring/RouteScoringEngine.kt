@@ -1,5 +1,6 @@
 package ie.hushpath.backend.scoring
 
+import ie.hushpath.backend.ingest.MetEireannWarning
 import kotlinx.serialization.Serializable
 import kotlin.math.*
 
@@ -24,6 +25,7 @@ data class ScoredRouteDto(
     val quietScore: Int,
     val shortScore: Int,
     val confidenceScore: Int,
+    val airQualityScore: Int = 85,
     val extraMinutes: Int,
     val isShortest: Boolean,
     val isRecommendedQuiet: Boolean
@@ -33,7 +35,8 @@ data class ScoredRouteDto(
 data class RouteComparisonResult(
     val quiet: ScoredRouteDto?,
     val shortest: ScoredRouteDto,
-    val constraintFailure: String? = null
+    val constraintFailure: String? = null,
+    val weatherWarning: MetEireannWarning? = null
 )
 
 object RouteScoringEngine {
@@ -50,6 +53,9 @@ object RouteScoringEngine {
         currentTimeEpochMs: Long = System.currentTimeMillis(),
         isTrafficFeedLive: Boolean = true,
         isCrowdFeedLive: Boolean = true,
+        rainMmPerHour: Double = 0.0,
+        windKmh: Int = 15,
+        weatherWarning: MetEireannWarning? = null,
         segmentLookup: (PointDto) -> StreetSegment = ::mockSegmentLookup
     ): RouteComparisonResult {
         require(candidates.isNotEmpty()) { "At least one candidate route is required" }
@@ -94,19 +100,24 @@ object RouteScoringEngine {
                 continue
             }
 
-            val quietScore = calculateQuietScore(
+            val scoreDetails = calculateQuietAndAirScore(
                 samples = samples,
                 segments = segments,
                 currentHour = currentHour,
                 currentTimeEpochMs = currentTimeEpochMs,
                 isTrafficFeedLive = isTrafficFeedLive,
-                isCrowdFeedLive = isCrowdFeedLive
+                isCrowdFeedLive = isCrowdFeedLive,
+                rainMmPerHour = rainMmPerHour,
+                windKmh = windKmh,
+                weatherWarning = weatherWarning
             )
+
             val shortScore = ((baselineDist / candidate.distanceKm.coerceAtLeast(0.01f)) * 100).roundToInt().coerceIn(0, 100)
 
             processedRoutes.add(
                 candidate to ScoredRouteDetails(
-                    quietScore = quietScore,
+                    quietScore = scoreDetails.first,
+                    airQualityScore = scoreDetails.second,
                     shortScore = shortScore,
                     confidenceScore = confidence,
                     extraMinutes = max(0, candidate.durationMinutes - baselineTime),
@@ -126,13 +137,16 @@ object RouteScoringEngine {
 
             val defaultShortestSamples = samplePath(shortest.path)
             val defaultShortestSegments = defaultShortestSamples.map(segmentLookup)
-            val defaultQuietScore = calculateQuietScore(
+            val defaultScores = calculateQuietAndAirScore(
                 samples = defaultShortestSamples,
                 segments = defaultShortestSegments,
                 currentHour = currentHour,
                 currentTimeEpochMs = currentTimeEpochMs,
                 isTrafficFeedLive = isTrafficFeedLive,
-                isCrowdFeedLive = isCrowdFeedLive
+                isCrowdFeedLive = isCrowdFeedLive,
+                rainMmPerHour = rainMmPerHour,
+                windKmh = windKmh,
+                weatherWarning = weatherWarning
             )
 
             val shortestDto = ScoredRouteDto(
@@ -140,9 +154,10 @@ object RouteScoringEngine {
                 path = shortest.path,
                 distanceKm = shortest.distanceKm,
                 durationMinutes = shortest.durationMinutes,
-                quietScore = defaultQuietScore,
+                quietScore = defaultScores.first,
                 shortScore = 100,
                 confidenceScore = confidence,
+                airQualityScore = defaultScores.second,
                 extraMinutes = 0,
                 isShortest = true,
                 isRecommendedQuiet = false
@@ -151,20 +166,27 @@ object RouteScoringEngine {
             return RouteComparisonResult(
                 quiet = null,
                 shortest = shortestDto,
-                constraintFailure = failureReason
+                constraintFailure = failureReason,
+                weatherWarning = weatherWarning
             )
         }
 
+        val defaultShortestScores = calculateQuietAndAirScore(
+            samples = samplePath(shortest.path),
+            segments = samplePath(shortest.path).map(segmentLookup),
+            currentHour = currentHour,
+            currentTimeEpochMs = currentTimeEpochMs,
+            isTrafficFeedLive = isTrafficFeedLive,
+            isCrowdFeedLive = isCrowdFeedLive,
+            rainMmPerHour = rainMmPerHour,
+            windKmh = windKmh,
+            weatherWarning = weatherWarning
+        )
+
         val shortestScored = processedRoutes.firstOrNull { it.first.id == shortest.id }
             ?: (shortest to ScoredRouteDetails(
-                quietScore = calculateQuietScore(
-                    samples = samplePath(shortest.path),
-                    segments = samplePath(shortest.path).map(segmentLookup),
-                    currentHour = currentHour,
-                    currentTimeEpochMs = currentTimeEpochMs,
-                    isTrafficFeedLive = isTrafficFeedLive,
-                    isCrowdFeedLive = isCrowdFeedLive
-                ),
+                quietScore = defaultShortestScores.first,
+                airQualityScore = defaultShortestScores.second,
                 shortScore = 100,
                 confidenceScore = confidence,
                 extraMinutes = 0,
@@ -185,6 +207,7 @@ object RouteScoringEngine {
                 quietScore = details.quietScore,
                 shortScore = details.shortScore,
                 confidenceScore = details.confidenceScore,
+                airQualityScore = details.airQualityScore,
                 extraMinutes = details.extraMinutes,
                 isShortest = details.isShortest,
                 isRecommendedQuiet = true
@@ -199,6 +222,7 @@ object RouteScoringEngine {
             quietScore = shortestScored.second.quietScore,
             shortScore = 100,
             confidenceScore = shortestScored.second.confidenceScore,
+            airQualityScore = shortestScored.second.airQualityScore,
             extraMinutes = 0,
             isShortest = true,
             isRecommendedQuiet = quietDto?.id == shortestScored.first.id
@@ -207,7 +231,8 @@ object RouteScoringEngine {
         return RouteComparisonResult(
             quiet = quietDto,
             shortest = shortestDto,
-            constraintFailure = if (processedRoutes.size == 1 && candidates.size > 1) "NO_QUIETER_ROUTE_WITHIN_LIMIT" else null
+            constraintFailure = if (processedRoutes.size == 1 && candidates.size > 1) "NO_QUIETER_ROUTE_WITHIN_LIMIT" else null,
+            weatherWarning = weatherWarning
         )
     }
 
@@ -241,17 +266,20 @@ object RouteScoringEngine {
         return samples
     }
 
-    internal fun calculateQuietScore(
+    internal fun calculateQuietAndAirScore(
         samples: List<PointDto> = emptyList(),
         segments: List<StreetSegment>,
         currentHour: Int = 12,
         currentTimeEpochMs: Long = System.currentTimeMillis(),
         isTrafficFeedLive: Boolean = true,
-        isCrowdFeedLive: Boolean = true
-    ): Int {
-        if (segments.isEmpty()) return 50
+        isCrowdFeedLive: Boolean = true,
+        rainMmPerHour: Double = 0.0,
+        windKmh: Int = 15,
+        weatherWarning: MetEireannWarning? = null
+    ): Pair<Int, Int> {
+        if (segments.isEmpty()) return 50 to 85
 
-        val scores = segments.mapIndexed { idx, segment ->
+        val penaltyResults = segments.mapIndexed { idx, segment ->
             val point = samples.getOrNull(idx) ?: PointDto(53.3498, -6.2603)
             SegmentNoiseModel.calculatePenalty(
                 segment = segment,
@@ -259,11 +287,18 @@ object RouteScoringEngine {
                 currentHour = currentHour,
                 currentTimeEpochMs = currentTimeEpochMs,
                 isLiveTrafficAvailable = isTrafficFeedLive,
-                isCrowdFeedAvailable = isCrowdFeedLive
-            ).score
+                isCrowdFeedAvailable = isCrowdFeedLive,
+                rainMmPerHour = rainMmPerHour,
+                windKmh = windKmh,
+                weatherWarning = weatherWarning
+            )
         }
 
+        val scores = penaltyResults.map { it.score }
+        val airScores = penaltyResults.map { it.airQualitySubScore }
+
         val meanScore = scores.average()
+        val meanAirScore = airScores.average().roundToInt().coerceIn(0, 100)
 
         // Calculate worst 200m stretch score
         val windowSize = max(1, ceil(WORST_STRETCH_WINDOW_METERS / SAMPLE_INTERVAL_METERS).toInt())
@@ -280,7 +315,8 @@ object RouteScoringEngine {
             scores.average()
         }
 
-        return (0.7 * meanScore + 0.3 * worstStretchScore).roundToInt().coerceIn(0, 100)
+        val quietScore = (0.7 * meanScore + 0.3 * worstStretchScore).roundToInt().coerceIn(0, 100)
+        return quietScore to meanAirScore
     }
 
     internal fun metersBetween(a: PointDto, b: PointDto): Double {
@@ -305,6 +341,7 @@ object RouteScoringEngine {
 
     private data class ScoredRouteDetails(
         val quietScore: Int,
+        val airQualityScore: Int,
         val shortScore: Int,
         val confidenceScore: Int,
         val extraMinutes: Int,
