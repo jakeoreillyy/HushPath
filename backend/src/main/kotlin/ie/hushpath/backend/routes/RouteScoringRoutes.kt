@@ -11,6 +11,7 @@ import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import java.util.Calendar
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -20,6 +21,10 @@ data class RouteScoreRequest(
     val detourCap: Float = 1.5f,
     val onlyLit: Boolean = false,
     val avoidSteps: Boolean = false,
+    val currentHour: Int? = null,
+    val currentTimeEpochMs: Long? = null,
+    val isTrafficFeedLive: Boolean = true,
+    val isCrowdFeedLive: Boolean = true,
     val candidates: List<CandidateRouteInput> = emptyList()
 )
 
@@ -60,11 +65,18 @@ fun Route.routeScoringRoutes() {
             )
         }
 
+        val nowEpoch = request.currentTimeEpochMs ?: System.currentTimeMillis()
+        val hour = request.currentHour ?: Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+
         val result = RouteScoringEngine.compareAndScore(
             candidates = candidatesToScore,
             detourCap = request.detourCap,
             onlyLit = request.onlyLit,
-            avoidSteps = request.avoidSteps
+            avoidSteps = request.avoidSteps,
+            currentHour = hour,
+            currentTimeEpochMs = nowEpoch,
+            isTrafficFeedLive = request.isTrafficFeedLive,
+            isCrowdFeedLive = request.isCrowdFeedLive
         )
 
         call.respond(

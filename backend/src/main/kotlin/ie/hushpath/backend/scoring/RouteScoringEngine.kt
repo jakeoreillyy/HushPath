@@ -46,6 +46,10 @@ object RouteScoringEngine {
         detourCap: Float,
         onlyLit: Boolean = false,
         avoidSteps: Boolean = false,
+        currentHour: Int = 12,
+        currentTimeEpochMs: Long = System.currentTimeMillis(),
+        isTrafficFeedLive: Boolean = true,
+        isCrowdFeedLive: Boolean = true,
         segmentLookup: (PointDto) -> StreetSegment = ::mockSegmentLookup
     ): RouteComparisonResult {
         require(candidates.isNotEmpty()) { "At least one candidate route is required" }
@@ -56,6 +60,13 @@ object RouteScoringEngine {
 
         val maxAllowedTime = baselineTime * max(1.0f, detourCap)
         val maxAllowedDist = baselineDist * max(1.0f, detourCap)
+
+        // Calculate dynamic confidence score based on live feeds availability
+        val confidence = when {
+            isTrafficFeedLive && isCrowdFeedLive -> 90
+            isTrafficFeedLive || isCrowdFeedLive -> 75
+            else -> 60
+        }
 
         // Process each candidate route
         val processedRoutes = mutableListOf<Pair<CandidateRouteInput, ScoredRouteDetails>>()
@@ -83,9 +94,15 @@ object RouteScoringEngine {
                 continue
             }
 
-            val quietScore = calculateQuietScore(segments)
+            val quietScore = calculateQuietScore(
+                samples = samples,
+                segments = segments,
+                currentHour = currentHour,
+                currentTimeEpochMs = currentTimeEpochMs,
+                isTrafficFeedLive = isTrafficFeedLive,
+                isCrowdFeedLive = isCrowdFeedLive
+            )
             val shortScore = ((baselineDist / candidate.distanceKm.coerceAtLeast(0.01f)) * 100).roundToInt().coerceIn(0, 100)
-            val confidence = 90 // Static OSM + EPA coverage
 
             processedRoutes.add(
                 candidate to ScoredRouteDetails(
@@ -109,7 +126,14 @@ object RouteScoringEngine {
 
             val defaultShortestSamples = samplePath(shortest.path)
             val defaultShortestSegments = defaultShortestSamples.map(segmentLookup)
-            val defaultQuietScore = calculateQuietScore(defaultShortestSegments)
+            val defaultQuietScore = calculateQuietScore(
+                samples = defaultShortestSamples,
+                segments = defaultShortestSegments,
+                currentHour = currentHour,
+                currentTimeEpochMs = currentTimeEpochMs,
+                isTrafficFeedLive = isTrafficFeedLive,
+                isCrowdFeedLive = isCrowdFeedLive
+            )
 
             val shortestDto = ScoredRouteDto(
                 id = shortest.id,
@@ -118,7 +142,7 @@ object RouteScoringEngine {
                 durationMinutes = shortest.durationMinutes,
                 quietScore = defaultQuietScore,
                 shortScore = 100,
-                confidenceScore = 90,
+                confidenceScore = confidence,
                 extraMinutes = 0,
                 isShortest = true,
                 isRecommendedQuiet = false
@@ -133,9 +157,16 @@ object RouteScoringEngine {
 
         val shortestScored = processedRoutes.firstOrNull { it.first.id == shortest.id }
             ?: (shortest to ScoredRouteDetails(
-                quietScore = calculateQuietScore(samplePath(shortest.path).map(segmentLookup)),
+                quietScore = calculateQuietScore(
+                    samples = samplePath(shortest.path),
+                    segments = samplePath(shortest.path).map(segmentLookup),
+                    currentHour = currentHour,
+                    currentTimeEpochMs = currentTimeEpochMs,
+                    isTrafficFeedLive = isTrafficFeedLive,
+                    isCrowdFeedLive = isCrowdFeedLive
+                ),
                 shortScore = 100,
-                confidenceScore = 90,
+                confidenceScore = confidence,
                 extraMinutes = 0,
                 isShortest = true
             ))
@@ -210,10 +241,28 @@ object RouteScoringEngine {
         return samples
     }
 
-    internal fun calculateQuietScore(segments: List<StreetSegment>): Int {
+    internal fun calculateQuietScore(
+        samples: List<PointDto> = emptyList(),
+        segments: List<StreetSegment>,
+        currentHour: Int = 12,
+        currentTimeEpochMs: Long = System.currentTimeMillis(),
+        isTrafficFeedLive: Boolean = true,
+        isCrowdFeedLive: Boolean = true
+    ): Int {
         if (segments.isEmpty()) return 50
 
-        val scores = segments.map { SegmentNoiseModel.calculatePenalty(it).score }
+        val scores = segments.mapIndexed { idx, segment ->
+            val point = samples.getOrNull(idx) ?: PointDto(53.3498, -6.2603)
+            SegmentNoiseModel.calculatePenalty(
+                segment = segment,
+                point = point,
+                currentHour = currentHour,
+                currentTimeEpochMs = currentTimeEpochMs,
+                isLiveTrafficAvailable = isTrafficFeedLive,
+                isCrowdFeedAvailable = isCrowdFeedLive
+            ).score
+        }
+
         val meanScore = scores.average()
 
         // Calculate worst 200m stretch score
