@@ -21,6 +21,8 @@ internal val EastRoute = RouteResult(
     distanceKm = 0.665f,
     minutes = 10,
     score = 80,
+    shortScore = 100,
+    confidenceScore = 90,
     steps = listOf(
         RouteStep(Maneuver.STRAIGHT, "Head east on Main St", Middle),
         RouteStep(Maneuver.LEFT, "Turn left onto Side St", End)

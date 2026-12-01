@@ -63,6 +63,45 @@ data class ClientUserPreferencesDto(
 )
 
 @Serializable
+data class ClientPoint(val lat: Double, val lng: Double)
+
+@Serializable
+data class ClientCandidateRoute(val id: String, val path: List<ClientPoint>, val distanceMeters: Double, val durationSeconds: Double)
+
+@Serializable
+data class ClientRouteCompareRequest(
+    val candidates: List<ClientCandidateRoute>,
+    // With these the server also works out walking routes of its own and scores them with the candidates.
+    val origin: ClientPoint,
+    val destination: ClientPoint,
+    val detourCap: Float,
+    val onlyLit: Boolean,
+    val avoidSteps: Boolean,
+    val preferParks: Boolean,
+    val avoidBusy: Boolean
+)
+
+@Serializable
+data class ClientScoredRoute(
+    val id: String,
+    val distanceMeters: Double,
+    val durationSeconds: Double,
+    /** Null when no data covers the route. */
+    val quietScore: Int? = null,
+    val shortScore: Int,
+    val confidence: Int,
+    val extraMinutes: Int,
+    val isShortest: Boolean,
+    val isRecommended: Boolean,
+    /** Only for routes the server worked out itself (id starting "own-"): the app has the paths of Google's. */
+    val path: List<ClientPoint>? = null
+)
+
+// `notice` stays a string so a value this app doesn't know yet doesn't make the whole reply unreadable.
+@Serializable
+data class ClientRouteComparison(val routes: List<ClientScoredRoute>, val notice: String? = null)
+
+@Serializable
 // `code` is a stable identifier for a failure (see ApiErrors.kt), `error` is the server's English text.
 data class ClientApiResponse<T>(
     val success: Boolean,
@@ -184,6 +223,16 @@ class HushPathApiClient(
                 contentType(ContentType.Application.Json)
                 authToken?.let { bearerAuth(it) }
                 setBody(preferences)
+            }
+        }
+    }
+
+    // Needs no login, so guests get scores too. A 503 comes back as code SCORING_DATA_UNAVAILABLE.
+    suspend fun compareRoutes(request: ClientRouteCompareRequest): ClientApiResponse<ClientRouteComparison> {
+        return safeRequest(authenticated = false) {
+            client.post("$baseUrl/routes/compare") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
             }
         }
     }

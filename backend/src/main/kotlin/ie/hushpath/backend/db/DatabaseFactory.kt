@@ -43,7 +43,11 @@ object DatabaseFactory {
         val database = Database.connect(config.url, driverClassName)
 
         transaction(database) {
-            SchemaUtils.create(UsersTable, FriendsTable, WalksTable, UserPreferencesTable, HiddenWalksTable)
+            SchemaUtils.create(
+                UsersTable, FriendsTable, WalksTable, UserPreferencesTable, HiddenWalksTable,
+                FeedStatusTable, StreetCellsTable, VenuesTable, TransitCellsTable, TrafficSitesTable,
+                FootfallSitesTable, MonitorsTable, IndustrialSitesTable, ConditionsTable
+            )
         }
     }
 

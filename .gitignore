@@ -18,3 +18,5 @@
 .cxx
 local.properties
 /.idea
+/backend/gh-cache
+/backend/osm

@@ -14,6 +14,9 @@ sealed class RouteException(message: String, cause: Throwable? = null) : Excepti
     /** Too many requests, or the key's quota is used up. */
     class QuotaExceeded : RouteException("Routing quota exceeded")
 
+    /** This build has no Maps key, so there is no route service to ask. */
+    class NoKey : RouteException("No Maps key in this build")
+
     /** Anything else, including a reply that could not be read. */
     class Failed(val status: Int, cause: Throwable? = null) : RouteException("Routing failed (status $status)", cause)
 }

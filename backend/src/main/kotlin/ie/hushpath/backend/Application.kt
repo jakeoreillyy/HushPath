@@ -8,6 +8,19 @@ import ie.hushpath.backend.routes.userRoutes
 import ie.hushpath.backend.routes.walkRoutes
 import ie.hushpath.backend.security.JwtConfig
 import ie.hushpath.backend.models.ApiResponse
+import ie.hushpath.backend.geo.Area
+import ie.hushpath.backend.ingest.FeedRunner
+import ie.hushpath.backend.ingest.Http
+import ie.hushpath.backend.ingest.dataFeeds
+import ie.hushpath.backend.routing.RouteGenerator
+import ie.hushpath.backend.routing.WalkingRoutes
+import ie.hushpath.backend.scoring.ScoringData
+import ie.hushpath.backend.scoring.SignalSource
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -25,8 +38,30 @@ import io.ktor.server.routing.*
 private const val DEFAULT_PORT = 8080
 
 fun main() {
-    embeddedServer(CIO, port = resolvePort(System.getenv("PORT")), host = "0.0.0.0", module = Application::module)
-        .start(wait = true)
+    embeddedServer(CIO, port = resolvePort(System.getenv("PORT")), host = "0.0.0.0") {
+        module()
+        startDataFeeds()
+    }.start(wait = true)
+}
+
+// How often to reload the scoring data even when no feed has run, so data whose TTL has run out stops counting.
+private val SCORING_DATA_RELOAD = 15.minutes
+
+/** Fetches the route scoring data on each feed's schedule, for the life of the server. Tests never start this. */
+fun Application.startDataFeeds() {
+    val feeds = dataFeeds(Area.configured())
+    val ttls = feeds.associate { it.name to it.ttl }
+    val http = Http()
+    monitor.subscribe(ApplicationStopped) { http.close() }
+    launch {
+        while (isActive) {
+            ScoringData.reload(ttls)
+            delay(SCORING_DATA_RELOAD)
+        }
+    }
+    FeedRunner(http, onSuccess = { ScoringData.reload(ttls) }).start(this, feeds)
+    // Reading the street map takes a minute or two, so routes of our own are ready a little after the server is.
+    launch(Dispatchers.IO) { WalkingRoutes.load() }
 }
 
 // Hosts such as Render and Railway say which port to listen on in PORT. A bad value stops the server starting,
@@ -38,7 +73,8 @@ internal fun resolvePort(value: String?): Int {
     return port
 }
 
-fun Application.module() {
+// [signals] is where route scoring gets its data and [routes] where it gets routes of its own. Tests pass their own.
+fun Application.module(routes: () -> RouteGenerator = { WalkingRoutes.current }, signals: () -> SignalSource = { ScoringData.current }) {
     DatabaseFactory.init()
 
     install(ContentNegotiation) {
@@ -86,6 +122,6 @@ fun Application.module() {
         friendRoutes()
         walkRoutes()
         userRoutes()
-        routeScoringRoutes()
+        routeScoringRoutes(signals, routes)
     }
 }

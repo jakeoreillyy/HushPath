@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,9 +50,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ie.hushpath.app.R
-import ie.hushpath.app.core.DataFreshness
 import ie.hushpath.app.core.RouteComparison
-import ie.hushpath.app.core.RouteReason
+import ie.hushpath.app.core.RouteNotice
 import ie.hushpath.app.core.RouteResult
 import ie.hushpath.app.core.RouteType
 import ie.hushpath.app.core.SampleRouteComparison
@@ -218,6 +218,7 @@ private fun RouteCompareContent(
             RouteCard(
                 label = stringResource(R.string.route_compare_quiet_label),
                 route = comparison.quiet,
+                extraMinutes = comparison.extraMinutes,
                 recommended = true,
                 selected = selectedRoute == RouteType.QUIET,
                 onSelect = { onSelectRoute(RouteType.QUIET) },
@@ -237,11 +238,11 @@ private fun RouteCompareContent(
             )
         }
 
-        if (comparison.constraintFailureReason != null) {
-            val failureMsg = when (comparison.constraintFailureReason) {
-                "NO_LIT_ROUTE_WITHIN_CAP" -> stringResource(R.string.constraint_failure_no_lit)
-                else -> stringResource(R.string.constraint_failure_cap_exceeded)
-            }
+        // The server's reason (naming the setting behind it), or a note that this area has no scores yet.
+        val noticeMessage = comparison.notice?.let { stringResource(it.message()) }
+            ?: if (comparison.quiet.score == null) stringResource(R.string.notice_unscored) else null
+        if (noticeMessage != null) {
+            val failureMsg = noticeMessage
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -266,17 +267,6 @@ private fun RouteCompareContent(
             color = MaterialTheme.colorScheme.primary
         )
 
-        // Shows nothing for the same route, which is no calmer than itself so has no reasons.
-        WhyThisRoute(reasons = comparison.quiet.reasons)
-
-        comparison.freshness?.let { freshness ->
-            Text(
-                text = freshnessText(freshness),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
         Spacer(modifier = Modifier.height(4.dp))
 
         Button(
@@ -299,20 +289,28 @@ private fun RouteCompareContent(
 private fun RouteCard(
     label: String,
     route: RouteResult,
+    extraMinutes: Int? = null,
     recommended: Boolean,
     selected: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val description = pluralStringResource(
-        R.plurals.route_compare_card_description,
-        route.minutes,
-        label,
-        route.score,
-        route.minutes,
-        route.distanceKm
-    )
+    val score = route.score
+    val minutesText = stringResource(R.string.home_estimate, route.minutes)
+    val distanceText = stringResource(R.string.route_compare_distance, route.distanceKm)
+    val description = if (score != null) {
+        pluralStringResource(
+            R.plurals.route_compare_card_description,
+            route.minutes,
+            label,
+            score,
+            route.minutes,
+            route.distanceKm
+        )
+    } else {
+        "$label, $minutesText, $distanceText"
+    }
     // TalkBack reads only this description, so it must carry the Recommended tag too.
     val cardDescription = if (recommended) {
         "${stringResource(R.string.route_compare_recommended)}, $description"
@@ -365,60 +363,35 @@ private fun RouteCard(
                 }
                 Text(text = label, style = MaterialTheme.typography.titleSmall)
             }
+            if (score != null) {
+                Text(
+                    text = if (extraMinutes != null) {
+                        stringResource(R.string.quiet_score_badge, score, extraMinutes)
+                    } else {
+                        stringResource(R.string.quiet_score_only, score)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                val short = route.shortScore
+                val confidence = route.confidenceScore
+                if (short != null && confidence != null) {
+                    Text(
+                        text = "${stringResource(R.string.short_score_badge, short)} · " +
+                            stringResource(R.string.confidence_score_badge, confidence),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(text = minutesText, style = MaterialTheme.typography.bodyLarge)
             Text(
-                text = stringResource(R.string.score_format, route.score),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = stringResource(R.string.home_estimate, route.minutes),
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text = stringResource(R.string.route_compare_distance, route.distanceKm),
+                text = distanceText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
-}
-
-@Composable
-private fun WhyThisRoute(reasons: List<RouteReason>) {
-    if (reasons.isEmpty()) return
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.route_compare_why_title),
-            style = MaterialTheme.typography.titleMedium
-        )
-        reasons.forEach { reason ->
-            Text(
-                text = "• " + reasonText(reason),
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-    }
-}
-
-@Composable
-private fun reasonText(reason: RouteReason): String = when (reason) {
-    is RouteReason.AvoidsWorksZones -> stringResource(R.string.route_reason_avoids_works, reason.count)
-    is RouteReason.QuieterThanShortest -> stringResource(R.string.route_reason_quieter, reason.percent)
-    RouteReason.AwayFromMainRoads -> stringResource(R.string.route_reason_away_main_roads)
-}
-
-@Composable
-private fun freshnessText(freshness: DataFreshness): String {
-    val crowds = stringResource(R.string.route_compare_freshness_crowds, freshness.crowdsMeasuredMinutesAgo)
-    val works = stringResource(
-        if (freshness.worksEstimated) {
-            R.string.route_compare_freshness_works_estimated
-        } else {
-            R.string.route_compare_freshness_works_confirmed
-        }
-    )
-    return stringResource(R.string.route_compare_freshness, crowds, works)
 }
 
 @Preview(name = "Light", showBackground = true)
@@ -456,4 +429,13 @@ private fun StatePreview(state: RouteCompareUiState) {
             onStartWalk = {}
         )
     }
+}
+
+/** Each message names the setting that caused it, so the user knows what to change. */
+@StringRes
+internal fun RouteNotice.message(): Int = when (this) {
+    RouteNotice.NO_QUIETER_ROUTE_WITHIN_CAP -> R.string.notice_no_quieter
+    RouteNotice.NO_LIT_ROUTE_WITHIN_CAP -> R.string.notice_no_lit
+    RouteNotice.NO_STEP_FREE_ROUTE_WITHIN_CAP -> R.string.notice_no_step_free
+    RouteNotice.NO_LIT_STEP_FREE_ROUTE_WITHIN_CAP -> R.string.notice_no_lit_step_free
 }

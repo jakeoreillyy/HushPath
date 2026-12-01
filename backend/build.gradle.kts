@@ -37,6 +37,9 @@ dependencies {
     // Password hashing
     implementation(libs.jbcrypt)
 
+    // Walking routes of our own, over OpenStreetMap, so route scoring has more than Google's one or two to choose from
+    implementation(libs.graphhopper.core)
+
     // Logging & Serialization
     implementation(libs.logback)
     implementation(libs.kotlinx.serialization.json)
@@ -46,4 +49,13 @@ dependencies {
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.ktor.serialization.kotlinx.json)
+}
+
+// Runs route scoring data feeds once, outside the server: `gradlew :backend:runIngest --args="osm footfall"`.
+// With no names it runs every feed.
+tasks.register<JavaExec>("runIngest") {
+    group = "application"
+    description = "Runs route scoring data feeds once"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("ie.hushpath.backend.ingest.IngestMainKt")
 }
