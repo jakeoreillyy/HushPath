@@ -147,6 +147,11 @@
     <string name="route_compare_empty">Níor aimsíodh bealach</string>
     <string name="route_compare_error">Níorbh fhéidir bealaí a luchtú</string>
     <string name="route_compare_retry">Bain triail eile as</string>
+    <string name="quiet_score_badge">Ciúin %1$d · +%2$d nóim</string>
+    <string name="short_score_badge">Mear %1$d</string>
+    <string name="confidence_score_badge">Muag %1$d%%</string>
+    <string name="constraint_failure_no_lit">Gan bealach soilsithe laistigh den teorainn. Bain triail as teorainn níos airde.</string>
+    <string name="constraint_failure_cap_exceeded">Gan bealach níos ciúine laistigh de do theorainn.</string>
 
     <string name="friends_title">Cairde &amp; Iarratais</string>
     <string name="no_friends_yet">Gan cairde curtha leis fós</string>

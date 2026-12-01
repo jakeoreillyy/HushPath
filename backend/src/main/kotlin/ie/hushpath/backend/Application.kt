@@ -3,6 +3,7 @@ package ie.hushpath.backend
 import ie.hushpath.backend.db.DatabaseFactory
 import ie.hushpath.backend.routes.authRoutes
 import ie.hushpath.backend.routes.friendRoutes
+import ie.hushpath.backend.routes.routeScoringRoutes
 import ie.hushpath.backend.routes.userRoutes
 import ie.hushpath.backend.routes.walkRoutes
 import ie.hushpath.backend.security.JwtConfig
@@ -85,5 +86,6 @@ fun Application.module() {
         friendRoutes()
         walkRoutes()
         userRoutes()
+        routeScoringRoutes()
     }
 }
