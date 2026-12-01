@@ -1,5 +1,7 @@
 package ie.hushpath.backend.db
 
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
@@ -35,19 +37,43 @@ fun resolveDbConfig(testUrl: String?, envProvider: (String) -> String? = { Syste
     }
 }
 
-object DatabaseFactory {
-    fun init() {
-        val testUrl = javaClass.getResource("/test-db-url.txt")?.readText()?.trim()
-        val config = resolveDbConfig(testUrl)
-        val driverClassName = if (config.isPostgres) "org.postgresql.Driver" else "org.h2.Driver"
-        val database = Database.connect(config.url, driverClassName)
+// Small, so the pool stays well inside a hosted database's connection limit (Supabase's session pooler caps
+// clients at its pool size). An idle server shrinks to one connection. A hosted pooler closes idle connections,
+// so they are retired early, and the idle timeout stays under the lifetime as Hikari requires.
+private const val MAX_POOL_SIZE = 5
+private const val MIN_IDLE = 1
+private const val MAX_LIFETIME_MS = 5 * 60 * 1000L
+private const val IDLE_TIMEOUT_MS = 2 * 60 * 1000L
 
+object DatabaseFactory {
+    private val config by lazy {
+        resolveDbConfig(javaClass.getResource("/test-db-url.txt")?.readText()?.trim())
+    }
+
+    // One pool for the whole process: the tests start the application many times, and each start reuses it.
+    // Without a pool, every request would open (and pay the TLS handshake for) a new connection to Supabase.
+    private val database by lazy {
+        Database.connect(HikariDataSource(HikariConfig().apply {
+            jdbcUrl = config.url
+            driverClassName = if (config.isPostgres) "org.postgresql.Driver" else "org.h2.Driver"
+            maximumPoolSize = MAX_POOL_SIZE
+            minimumIdle = MIN_IDLE
+            maxLifetime = MAX_LIFETIME_MS
+            idleTimeout = IDLE_TIMEOUT_MS
+        }))
+    }
+
+    fun init() {
+        // Only the local H2 file and the tests build their tables here. Postgres (Supabase) is changed only by
+        // the migrations in supabase/migrations, which also turn on row level security for each table.
         transaction(database) {
-            SchemaUtils.create(
-                UsersTable, FriendsTable, WalksTable, UserPreferencesTable, HiddenWalksTable,
-                FeedStatusTable, StreetCellsTable, VenuesTable, TransitCellsTable, TrafficSitesTable,
-                FootfallSitesTable, MonitorsTable, IndustrialSitesTable, ConditionsTable
-            )
+            if (!config.isPostgres) {
+                SchemaUtils.create(
+                    UsersTable, FriendsTable, WalksTable, UserPreferencesTable, HiddenWalksTable,
+                    FeedStatusTable, StreetCellsTable, VenuesTable, TransitCellsTable, TrafficSitesTable,
+                    FootfallSitesTable, MonitorsTable, IndustrialSitesTable, ConditionsTable
+                )
+            }
         }
     }
 

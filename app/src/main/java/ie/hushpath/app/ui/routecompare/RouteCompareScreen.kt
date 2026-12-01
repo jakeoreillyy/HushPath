@@ -289,11 +289,11 @@ private fun RouteCompareContent(
 private fun RouteCard(
     label: String,
     route: RouteResult,
-    extraMinutes: Int? = null,
     recommended: Boolean,
     selected: Boolean,
     onSelect: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    extraMinutes: Int? = null
 ) {
     val shape = RoundedCornerShape(16.dp)
     val score = route.score

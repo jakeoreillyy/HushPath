@@ -16,7 +16,6 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val CACHE_MS = 5 * 60_000L
-private const val SCORING_DATA_UNAVAILABLE = "SCORING_DATA_UNAVAILABLE"
 private const val SERVER_ROUTE_PREFIX = "own-"
 
 /**
@@ -67,10 +66,12 @@ class BackendRouteRepository(
 
         val response = score(request)
         val data = response.data
-        return when {
-            response.success && data != null -> data.toComparison(routes)
-            response.code == SCORING_DATA_UNAVAILABLE -> unscored(routes, notice = null)
-            else -> throw RouteException.Failed(0)
+        return if (response.success && data != null) {
+            data.toComparison(routes)
+        } else {
+            // No scoring data for the area, or the server can't be reached: Google's routes still get the
+            // walker there, so show the shortest one unscored rather than failing the whole search.
+            unscored(routes, notice = null)
         }
     }
 }

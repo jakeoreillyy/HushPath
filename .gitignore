@@ -20,3 +20,5 @@ local.properties
 /.idea
 /backend/gh-cache
 /backend/osm
+
+/docs/report/

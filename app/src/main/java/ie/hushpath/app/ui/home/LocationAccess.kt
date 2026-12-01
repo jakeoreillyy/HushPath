@@ -46,7 +46,7 @@ class LocationAccess(
  * The returned [LocationAccess] lets the screen ask again when the user wants something that needs location.
  */
 @Composable
-fun OriginLookupEffect(origin: Origin?, onLookUp: () -> Unit): LocationAccess {
+fun rememberLocationAccess(origin: Origin?, onLookUp: () -> Unit): LocationAccess {
     val context = LocalContext.current
     var asked by rememberSaveable { mutableStateOf(false) }
     // Set when a request comes back without precise location and Android won't explain why again, which

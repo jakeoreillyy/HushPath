@@ -73,9 +73,6 @@
     <string name="day_fri">Aoine</string>
     <string name="day_sat">Sath</string>
     <string name="day_sun">Domh</string>
-    <string name="route_home_to_work">Baile go hObair</string>
-    <string name="route_park_loop">Timpeallán na Páirce</string>
-    <string name="route_college_to_library">Coláiste go Leabharlann</string>
     <string name="score_format">Scór %d</string>
     <string name="walk_route_format">%1$s go %2$s</string>
 
@@ -148,7 +145,7 @@
     <string name="notice_no_lit">Gan bealach soilsithe laistigh d\'Am breise ceadaithe. Ardaigh é nó múch Sráideanna soilsithe.</string>
     <string name="notice_no_step_free">Gan bealach gan chéimeanna laistigh d\'Am breise ceadaithe. Ardaigh é nó múch Seachain céimeanna.</string>
     <string name="notice_no_lit_step_free">Níl aon bhealach laistigh d\'Am breise ceadaithe soilsithe agus gan chéimeanna. Ardaigh é nó múch Sráideanna soilsithe nó Seachain céimeanna.</string>
-    <string name="notice_unscored">Níl scóir chiúnais ar fáil don cheantar seo fós, mar sin ní thaispeántar ach an bealach siúil is giorra.</string>
+    <string name="notice_unscored">Níl scóir chiúnais ar fáil faoi láthair, mar sin ní thaispeántar ach an bealach siúil is giorra.</string>
 
     <string name="friends_title">Cairde &amp; Iarratais</string>
     <string name="no_friends_yet">Gan cairde curtha leis fós</string>
@@ -176,7 +173,7 @@
     <string name="requested_label">Iarrtha</string>
     <string name="guest_community_guard">Logáil isteach chun ceangal le cairde, bealaí a roinnt, agus gníomhaíocht an phobail a fheiceáil.</string>
     <string name="sign_in_button">Logáil isteach</string>
-    <string name="feed_title">Gníomhaíocht Cairde</string>
+    <string name="feed_title">Gníomhaíocht cairde</string>
     <string name="no_feed_items">Gan gníomhaíocht cairde fós</string>
     <string name="share_walk_button">Roinn siúlóid le cairde</string>
     <string name="walk_shared_success">Siúlóid roinnte le cairde!</string>

@@ -72,7 +72,7 @@ class BackendRouteRepositoryTest {
     }
 
     @Test
-    fun withNoScoringDataShowsTheShortestRouteUnscored() = runBlocking {
+    fun whenScoringFailsShowsTheShortestRouteUnscored() = runBlocking {
         val recorder = Recorder(ClientApiResponse(false, code = "SCORING_DATA_UNAVAILABLE"))
 
         val comparison = repository(recorder).compare(from, to, DEFAULT_DETOUR, emptySet())
@@ -80,16 +80,6 @@ class BackendRouteRepositoryTest {
         assertNull(comparison.quiet.score)
         assertEquals(short.path, comparison.quiet.path)
         assertTrue(comparison.isSameRoute)
-    }
-
-    @Test
-    fun anyOtherFailureIsAnError() {
-        val recorder = Recorder(ClientApiResponse(false))
-        try {
-            runBlocking { repository(recorder).compare(from, to, DEFAULT_DETOUR, emptySet()) }
-            fail("Expected Failed")
-        } catch (_: RouteException.Failed) {
-        }
     }
 
     @Test

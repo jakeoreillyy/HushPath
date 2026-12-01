@@ -35,7 +35,7 @@
     <string name="place_search_error_bad_key">Search is not set up correctly: the Maps key was rejected.</string>
     <string name="no_saved_places_yet">No saved places yet</string>
     <string name="add_saved_place">Add saved place</string>
-    <string name="guest_saved_places_guard">Sign in to save your favorite places and quickly access them on Home.</string>
+    <string name="guest_saved_places_guard">Log in to save your favorite places and quickly access them on Home.</string>
     <string name="add_place_dialog_title">Add a saved place</string>
     <string name="place_name_label">Place name (e.g. Home, Work)</string>
     <string name="place_address_label">Address or area</string>
@@ -74,9 +74,6 @@
     <string name="day_fri">Fri</string>
     <string name="day_sat">Sat</string>
     <string name="day_sun">Sun</string>
-    <string name="route_home_to_work">Home to Work</string>
-    <string name="route_park_loop">Park loop</string>
-    <string name="route_college_to_library">College to Library</string>
     <string name="score_format">Score %d</string>
     <string name="walk_route_format">%1$s to %2$s</string>
 
@@ -149,9 +146,9 @@
     <string name="notice_no_lit">No lit route within your Extra time allowed. Raise it or turn off Lit streets.</string>
     <string name="notice_no_step_free">No step-free route within your Extra time allowed. Raise it or turn off Avoid steps.</string>
     <string name="notice_no_lit_step_free">No route within your Extra time allowed is both lit and step-free. Raise it or turn off Lit streets or Avoid steps.</string>
-    <string name="notice_unscored">Quiet scores aren\'t available for this area yet, so only the shortest walking route is shown.</string>
+    <string name="notice_unscored">Quiet scores aren\'t available right now, so only the shortest walking route is shown.</string>
 
-    <string name="friends_title">Friends &amp; Requests</string>
+    <string name="friends_title">Friends &amp; requests</string>
     <string name="no_friends_yet">No friends added yet</string>
     <string name="pending_requests_label">Pending requests</string>
     <string name="my_friends_label">My friends</string>
@@ -175,9 +172,9 @@
     <string name="yes_button">Yes</string>
     <string name="walk_error_not_found">That walk no longer exists</string>
     <string name="walk_action_failed">Something went wrong. Please try again.</string>
-    <string name="guest_community_guard">Sign in to connect with friends, share routes, and view community activity.</string>
-    <string name="sign_in_button">Sign in</string>
-    <string name="feed_title">Friend Activity Feed</string>
+    <string name="guest_community_guard">Log in to connect with friends, share routes, and view community activity.</string>
+    <string name="sign_in_button">Log in</string>
+    <string name="feed_title">Friend activity feed</string>
     <string name="no_feed_items">No friend activity yet</string>
     <string name="share_walk_button">Share walk with friends</string>
     <string name="walk_shared_success">Walk shared with friends!</string>

@@ -24,9 +24,9 @@ import kotlinx.coroutines.launch
 // The state holds data only. The screen turns these into text with string resources.
 enum class ThemeOption { FOLLOW_SYSTEM, LIGHT, DARK }
 
-enum class AppLanguage(val tag: String, val flag: String) {
-    ENGLISH("en", "🇬🇧"),
-    IRISH("ga", "🇮🇪")
+enum class AppLanguage(val tag: String) {
+    ENGLISH("en"),
+    IRISH("ga")
 }
 
 sealed interface SettingsUiState {
