@@ -6,7 +6,6 @@ import ie.hushpath.backend.scoring.PointDto
 import ie.hushpath.backend.scoring.RouteComparisonResult
 import ie.hushpath.backend.scoring.RouteScoringEngine
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.call
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -32,7 +31,7 @@ fun Route.routeScoringRoutes() {
     post("/routes/compare") {
         val request = try {
             call.receive<RouteScoreRequest>()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             call.respond(
                 HttpStatusCode.BadRequest,
                 ApiResponse<RouteComparisonResult>(
